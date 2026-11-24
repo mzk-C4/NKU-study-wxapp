@@ -372,8 +372,8 @@ test('guide home example opens a draft in the existing assistant without sending
   assert.match(template, /学习与生活问题，问问指南针/)
   assert.doesNotMatch(template, /assistant-feature-example|依据可查|试试这样问/)
   const styles = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guides/index.wxss'), 'utf8')
-  assert.match(styles, /\.assistant-feature\s*\{[^}]*background:\s*transparent/s)
-  assert.match(styles, /\.assistant-feature-copy\s*\{[^}]*var\(--nk-muted,/s)
+  assert.match(styles, /\.assistant-feature\s*\{[^}]*background:\s*var\(--nk-primary,/s)
+  assert.match(styles, /\.assistant-feature-copy\s*\{[^}]*color:\s*#EFE6F5/s)
 })
 
 test('concurrent catalog retries are latest-request-wins and stale errors stay silent', async t => {

@@ -425,8 +425,7 @@ registerThemedPage({
 
   openReaderLink(event) {
     const href = validHttpsUrl(event && event.detail && event.detail.href)
-    const internal = /^https:\/\/nkustudy\.top\/guides\/(handbook-[a-z0-9]+)\/$/.exec(href)
-    if (internal) { navigation.openGuide(internal[1]); return true }
+    if (navigation.openHandbookLink(href)) return true
     return copyLink(href, '链接已复制，请在浏览器打开')
   },
 

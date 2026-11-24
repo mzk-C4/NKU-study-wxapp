@@ -20,7 +20,7 @@
   </button>
 
   <view class="home-carousel section" aria-label="课程资料、选课评价、指南、HiNKU 校园服务、社区花币与飞书内测群">
-    <swiper class="banner-swiper" current="{{currentSlide}}" autoplay="{{carouselVisible && !carouselPaused && !carouselTouching && !announcementOpen && !introVisible}}" circular="{{true}}" interval="6000" duration="300" bindchange="changeSlide" bindtouchstart="startCarouselTouch" bindtouchend="endCarouselTouch" bindtouchcancel="endCarouselTouch">
+    <swiper class="banner-swiper" autoplay="{{carouselVisible && !carouselPaused && !carouselTouching && !announcementOpen && !introVisible}}" circular="{{true}}" interval="6000" duration="300" bindchange="changeSlide" bindtouchstart="startCarouselTouch" bindtouchend="endCarouselTouch" bindtouchcancel="endCarouselTouch">
       <swiper-item wx:for="{{slides}}" wx:key="id">
         <button class="banner-card" data-id="{{item.id}}" bindtap="openSlide" hover-class="banner-card--pressed" aria-label="{{item.title}}，{{item.description}}，{{item.action}}">
           <image wx:if="{{!failedImages[item.id]}}" class="banner-image" src="{{item.image}}" mode="aspectFill" data-id="{{item.id}}" binderror="bannerImageError" aria-hidden="{{true}}"></image>
@@ -53,6 +53,9 @@
         <view class="update-head">
           <view class="update-title">{{item.title}}</view>
           <view class="update-date" wx:if="{{item.updated}}">{{item.updated}}</view>
+        </view>
+        <view class="update-tags" wx:if="{{item.tags.length}}">
+          <tag-chip wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" text="{{tag}}" />
         </view>
         <view class="update-lead" wx:if="{{item.lead}}">{{item.lead}}</view>
         <view class="update-points" wx:if="{{item.hasPoints}}">

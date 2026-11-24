@@ -6,8 +6,34 @@
     <view class="detail-tabs"><view class="detail-tab detail-tab--active">概览</view><view class="detail-tab" data-tab="resources" bindtap="openTab">资料 {{course.resource_count}}</view><view class="detail-tab" data-tab="reviews" bindtap="openTab">评价 {{course.review_count}}</view></view>
     <view class="page detail-body">
       <view class="metric-grid"><view class="metric"><text class="metric-value">{{course.ratings.show_aggregate ? course.ratings.average : '—'}}</text><text>总体评分</text></view><view class="metric"><text class="metric-value">{{course.resource_count}}</text><text>课程资料</text></view><view class="metric"><text class="metric-value">{{course.review_count}}</text><text>公开评价</text></view></view>
-      <view class="card section"><view class="rule-title">课程概览</view><view class="description"><block wx:for="{{descriptionBlocks}}" wx:key="id" wx:for-item="block"><view class="md-line {{block.type === 'list-item' ? 'md-item' : ''}}"><block wx:for="{{block.runs}}" wx:key="id" wx:for-item="run"><text wx:if="{{run.kind === 'link'}}" class="md-link" data-href="{{run.href}}" catchtap="copyLink">{{run.text}}</text><rich-text wx:else nodes="{{run.html}}"></rich-text></block></view></block></view></view>
-      <view class="card section" wx:if="{{course.teacher_groups.length}}"><view class="section-head"><view class="rule-title">教师</view></view><view class="offering" wx:for="{{course.teacher_groups}}" wx:key="id"><view class="teacher-avatar">{{item.teacher_name_short}}</view><view class="offering-main"><view class="teacher-name">{{item.teacher_name}}</view></view><tag-chip text="{{item.review_count}} 条评价" tone="green"></tag-chip></view></view>
+      <view class="card section"><view class="rule-title">课程概览</view><view class="description"><block wx:for="{{descriptionBlocks}}" wx:key="id" wx:for-item="block"><view class="md-line {{block.type === 'list-item' ? 'md-item' : ''}}"><block wx:for="{{block.runs}}" wx:key="id" wx:for-item="run"><text wx:if="{{run.kind === 'link'}}" class="md-link" data-href="{{run.href}}" catchtap="openDescriptionLink">{{run.text}}</text><rich-text wx:else nodes="{{run.html}}"></rich-text></block></view></block></view></view>
+      <view class="card section course-credits">
+        <view class="rule-title">贡献者与来源</view>
+        <view class="credit-label">本站贡献者</view>
+        <view wx:if="{{course.contributors.length}}" class="credit-names">
+          <text wx:for="{{course.contributors}}" wx:key="*this" class="credit-name">{{item}}</text>
+        </view>
+        <view wx:else class="credit-empty">暂无公开署名</view>
+        <block wx:if="{{courseSources.length}}">
+          <view class="credit-label">引用来源</view>
+          <view wx:for="{{courseSources}}" wx:key="href" class="credit-source" data-href="{{item.href}}" bindtap="openDescriptionLink" aria-role="button" aria-label="{{item.platform + '，' + item.title + '，' + item.action}}" hover-class="credit-source--pressed">
+            <text class="credit-platform">{{item.platform}}</text>
+            <view class="credit-source-info">
+              <view class="credit-source-title">{{item.title}}</view>
+              <view wx:if="{{item.detail}}" class="credit-source-detail">{{item.detail}}</view>
+              <view class="credit-source-action">{{item.action}}</view>
+            </view>
+          </view>
+        </block>
+      </view>
+      <view class="card section" wx:if="{{teacherCards.length}}">
+        <view class="section-head"><view class="rule-title">教师</view></view>
+        <view class="offering" wx:for="{{teacherCards}}" wx:key="name">
+          <view class="teacher-avatar">{{item.initial}}</view>
+          <view class="offering-main"><view class="teacher-name">{{item.name}}</view></view>
+          <tag-chip wx:if="{{item.reviewCount}}" text="{{item.reviewCount}} 条评价" tone="green"></tag-chip>
+        </view>
+      </view>
       <view class="card section" wx:if="{{course.tags.length}}"><view class="rule-title">标签</view><view class="tag-list"><tag-chip wx:for="{{course.tags}}" wx:key="*this" text="{{item}}"></tag-chip></view></view>
     </view>
   </block>

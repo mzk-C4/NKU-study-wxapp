@@ -36,7 +36,7 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 | 方法 | 路径 | 客户端用途 |
 |---|---|---|
 | GET | `/health` | 发布与运维检查 |
-| GET | `/home` | 公告、热门课程、最近更新 |
+| GET | `/home` | 公告、热门课程、最近更新及其公开课程标签 `latest_updates[].tags` |
 | POST | `/community-support/downloads` | 下载完成记花；按账号/游客归属，能力门禁 |
 | GET | `/me/community-support` | 登录本人花币统计及等级计算 |
 | GET | `/search-index` | 同一版本的课程、教师、资料和指南搜索快照 |
@@ -124,6 +124,8 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 
 课程 `id` 是服务器不可变 UUID。简称和别名分别来自 `short_name` 与 `aliases`，客户端不自行猜测。页面使用服务端 `teacher_groups`，不建立第二套教师或开课安排模型。
 
+课程详情的 `contributors` 为网站已公开展示的贡献者显示名数组；缺失或为空时不补造署名。小程序仅在详情适配并显示，不写入浏览历史；不会将教师、评价作者、仓库所有者或手册整理者视为本站贡献者。引用栏使用既有 `description` 中显式标注的 GitHub、飞书和指南针手册链接，不新增接口。
+
 评价提交正文使用三种课程标识之一：正式课程使用 `course_id`，目录课程使用 `catalog_course_id`，已有历史评价组使用精确 `course_title`。客户端不会同时设置多个有效课程标识。完整字段示例：
 
 ```json
@@ -200,6 +202,8 @@ Fuse 权重为 `name 0.30 / short_name 0.20 / aliases 0.15 / tags 0.15 / teacher
 - 指南按稳定 ID 进入指南详情。
 
 索引 adapter 逐字段构造结果，不允许内部路径、revision、审核字段或管理元数据穿透。
+
+课表补录的教师搜索条目使用姓名检索，`subtitle` 为空。网站把已关联正式课程的教师加入相应课程的 `teachers`，在课程结果和详情展示。学生评分与评价数量仍取自公开的学生评价。
 
 ## 指南
 
@@ -283,3 +287,5 @@ request 合法域名为 `https://nkustudy.top`，downloadFile 合法域名为 `h
 复用现有指南列表/详情接口和 `student_experience`、`feishu-html-v1`、`body_html`、`body_outline`，不增加端点。候选为63章 `cpp-notes-000` 至 `cpp-notes-062`，图片位于网站 `/guide-media/cpp-notes/`；客户端分页读取后按固定ID筛选。生产无章节时返回空目录并保留原文入口，不把本地候选当作生产事实。网站为唯一生产内容源。
 
 2026-11-18 本地预览修复：开发者工具可显式安装持久C++候选缓存，仅 develop/devtools 环境读取，按章访问不改变API端点或生产响应。重编译后可继续阅读，清缓存需重新装载。正式版、体验版与手机端仍依赖网站发布。详见 COLLABORATION_PLAN.md 同日记录。
+
+2026-11-18 生产发布更新：经用户授权，网站已发布63章C++与166张原图；公共指南列表total=96，cpp-notes-000至cpp-notes-062均可读取。公网正文/目录与原图哈希完整核验通过。开发者工具已关闭本地候选开关并验证真实生产链路；用户确认手机端正常。此前“尚未上线”为历史状态，端点及富文本契约不变。

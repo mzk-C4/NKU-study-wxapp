@@ -1,4 +1,4 @@
-<view class="course" bindtap="select">
+<view class="course" hover-class="nk-pressed" hover-stay-time="70" bindtap="select">
   <view class="course-head">
     <view class="course-main"><view class="course-name">{{course.name}}</view><view class="course-sub">{{course.term || '学期待补充'}}{{course.assessment ? ' · ' + course.assessment : ''}}</view></view>
     <view class="arrow">›</view>

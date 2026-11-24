@@ -14,10 +14,10 @@
       </view>
       <view class="review-content">
         <view class="review-body"><text user-select>{{review.body}}</text></view>
-        <button class="helpful-button {{review.viewer_reaction === 'up' ? 'helpful-button--active' : ''}}" data-id="{{review.id}}" catchtap="reactToReview" disabled="{{!!reactingReviewId}}" aria-label="{{review.viewer_reaction === 'up' ? '取消有帮助标记' : '标记这条评价有帮助'}}，已有 {{review.helpful_count || 0}} 人标记"><image class="helpful-icon" src="/assets/icons/thumb-up.svg" aria-hidden="{{true}}" /><text class="helpful-count">{{review.helpful_count || 0}}</text><text class="helpful-caption">有帮助</text></button>
+        <button class="helpful-button {{review.viewer_reaction === 'up' ? 'helpful-button--active' : ''}}" hover-class="nk-pressed" hover-stay-time="70" data-id="{{review.id}}" catchtap="reactToReview" disabled="{{!!reactingReviewId}}" aria-label="{{review.viewer_reaction === 'up' ? '取消有帮助标记' : '标记这条评价有帮助'}}，已有 {{review.helpful_count || 0}} 人标记"><image class="helpful-icon" src="/assets/icons/thumb-up.svg" aria-hidden="{{true}}" /><text class="helpful-count">{{review.helpful_count || 0}}</text><text class="helpful-caption">有帮助</text></button>
       </view>
     </view>
     <view class="empty-space"></view>
   </view>
-  <button class="review-compose-fab" bindtap="writeReview" aria-label="写课程评价"><text class="compose-icon" aria-hidden="{{true}}">＋</text><text>写评价</text></button>
+  <button class="review-compose-fab" hover-class="nk-pressed" hover-stay-time="70" bindtap="writeReview" aria-label="写课程评价"><text class="compose-icon" aria-hidden="{{true}}">＋</text><text>写评价</text></button>
 </view>

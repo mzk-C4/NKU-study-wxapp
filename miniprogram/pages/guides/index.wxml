@@ -1,19 +1,12 @@
 <page-meta page-style="{{themePageStyle}}" background-color="{{themeBackground}}" background-text-style="{{themeLoading}}"><navigation-bar front-color="{{themeFront}}" background-color="{{themeNavigation}}" /></page-meta>
 <view class="guides-page">
   <view class="guide-intro">
-    <view class="tower-mark" aria-hidden="true">
-      <view class="tower-spire"></view>
-      <view class="tower-roof"></view>
-      <view class="tower-body"></view>
-      <view class="tower-base"></view>
-    </view>
-    <image class="guide-logo" src="/assets/brand.png" mode="aspectFit"></image>
+    <image class="guide-logo" src="/assets/brand.png" mode="aspectFit" aria-hidden="true"></image>
     <view class="guide-intro-main">
       <view class="guide-title">学习指南针</view>
       <view class="guide-sub">入学、学习、校园生活，一处查找</view>
     </view>
   </view>
-
   <view class="guide-body">
     <button class="guide-search" hover-class="control--pressed" aria-label="搜索学习指南" bindtap="openSearch">
       <view class="guide-search-icon"></view>
@@ -23,12 +16,14 @@
     <button class="assistant-feature" bindtap="openAssistant" hover-class="control--pressed" aria-label="打开指南针 AI 问答">
       <view class="assistant-feature-mark" aria-hidden="true">✦</view>
       <view class="assistant-feature-main">
+        <view class="assistant-feature-eyebrow">学习与生活助手</view>
         <view class="assistant-feature-title">指南针 AI</view>
         <view class="assistant-feature-copy">学习与生活问题，问问指南针</view>
       </view>
       <view class="assistant-feature-action" aria-hidden="true">›</view>
     </button>
 
+    <view class="guide-group-heading"><text class="guide-group-title">浏览指南</text><text class="guide-group-caption">四个主题，按需查找</text></view>
     <view class="category-panel" aria-label="指南一级分类">
       <button
         wx:for="{{homeCategories}}"
@@ -44,31 +39,19 @@
       </button>
     </view>
 
+    <view class="guide-group-heading"><text class="guide-group-title">学习与成长</text></view>
+    <view class="guide-entry-group" aria-label="学习资料入口">
     <button class="campus-map-entry" bindtap="openHandbook" hover-class="control--pressed" aria-label="打开生存手册，在小程序内阅读完整图文">
       <view class="campus-map-symbol" aria-hidden="{{true}}">文</view>
       <view class="campus-map-main"><view class="campus-map-title">NKU 计网 软件 人智大类生存手册</view><view class="campus-map-note">选课 · 专业分流 · 科研与升学</view></view>
       <text class="pdf-entry-arrow" aria-hidden="{{true}}">›</text>
     </button>
-
-    <button class="campus-map-entry" bindtap="openCampusMap" hover-class="control--pressed" aria-label="打开校园地图">
-      <view class="campus-map-symbol">⌖</view>
-      <view class="campus-map-main"><view class="campus-map-title">校园地图</view><view class="campus-map-note">腾讯地图导航 · 2D / 3D 校园导览</view></view>
-      <text class="pdf-entry-arrow">›</text>
-    </button>
-
-    <button class="campus-map-entry" bindtap="openHinku" hover-class="control--pressed" aria-label="校园服务，前往 HiNKU 小程序首页查询课表、班车、校园卡余额和电费，查看学校公告和预约场地">
-      <view class="campus-map-symbol" aria-hidden="{{true}}">↗</view>
-      <view class="campus-map-main"><view class="campus-map-title">校园服务 · HiNKU</view><view class="campus-map-note">课表 · 班车 · 余额与电费 · 场地预约</view></view>
-      <text class="pdf-entry-arrow" aria-hidden="{{true}}">›</text>
-    </button>
-
     <button class="campus-map-entry" bindtap="openCppNotes" hover-class="control--pressed" aria-label="打开 C++ 笔记章节目录，可按章阅读或查看飞书原文">
       <view class="campus-map-symbol" aria-hidden="{{true}}">↗</view>
       <view class="campus-map-main"><view class="campus-map-title">C++ 笔记</view><view class="campus-map-note">按章阅读 · 编程学习与复习参考</view></view>
       <text class="pdf-entry-arrow" aria-hidden="{{true}}">›</text>
     </button>
-
-    <button class="pdf-entry" bindtap="openDocuments" aria-label="浏览 PDF 学生资料">
+    <button class="pdf-entry" hover-class="control--pressed" bindtap="openDocuments" aria-label="浏览 PDF 学生资料">
       <view class="pdf-document-icon">PDF</view>
       <view class="pdf-entry-main">
         <view class="pdf-section-title">PDF 学生资料</view>
@@ -76,7 +59,21 @@
       </view>
       <text class="pdf-entry-arrow">›</text>
     </button>
+    </view>
 
+    <view class="guide-group-heading"><text class="guide-group-title">校园服务</text></view>
+    <view class="guide-entry-group" aria-label="校园服务入口">
+    <button class="campus-map-entry" bindtap="openCampusMap" hover-class="control--pressed" aria-label="打开校园地图">
+      <view class="campus-map-symbol">⌖</view>
+      <view class="campus-map-main"><view class="campus-map-title">校园地图</view><view class="campus-map-note">腾讯地图导航 · 2D / 3D 校园导览</view></view>
+      <text class="pdf-entry-arrow">›</text>
+    </button>
+    <button class="campus-map-entry" bindtap="openHinku" hover-class="control--pressed" aria-label="校园服务，前往 HiNKU 小程序首页查询课表、班车、校园卡余额和电费，查看学校公告和预约场地">
+      <view class="campus-map-symbol" aria-hidden="{{true}}">↗</view>
+      <view class="campus-map-main"><view class="campus-map-title">校园服务 · HiNKU</view><view class="campus-map-note">课表 · 班车 · 余额与电费 · 场地预约</view></view>
+      <text class="pdf-entry-arrow" aria-hidden="{{true}}">›</text>
+    </button>
+    </view>
     <view class="guide-footnote">学生共建 · 重要事项以最新官方文件为准</view>
   </view>
 </view>

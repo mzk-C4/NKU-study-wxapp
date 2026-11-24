@@ -25,10 +25,10 @@
         <button class="avatar-action" disabled="{{avatarSaving}}" bindtap="discardAvatar">{{avatarPreviewUrl ? '取消预览' : '放弃本次更换'}}</button>
       </view>
     </view>
-    <button wx:if="{{!isLoggedIn}}" class="login-button" loading="{{loading}}" disabled="{{loading}}" bindtap="login">微信登录</button>
+    <button wx:if="{{!isLoggedIn}}" class="login-button" hover-class="nk-pressed" hover-stay-time="70" loading="{{loading}}" disabled="{{loading}}" bindtap="login">微信登录</button>
     <view wx:else class="profile-actions">
-      <button class="hero-button" disabled="{{avatarSaving}}" bindtap="startEditProfile">编辑昵称</button>
-      <button class="hero-button hero-button--quiet" loading="{{loading}}" disabled="{{loading}}" bindtap="logout">退出登录</button>
+      <button class="hero-button" hover-class="nk-pressed" hover-stay-time="70" disabled="{{avatarSaving}}" bindtap="startEditProfile">编辑昵称</button>
+      <button class="hero-button hero-button--quiet" hover-class="nk-pressed" hover-stay-time="70" loading="{{loading}}" disabled="{{loading}}" bindtap="logout">退出登录</button>
     </view>
   </view>
 
@@ -106,7 +106,7 @@
     </view>
 
     <view class="card menu section">
-      <view class="menu-row" bindtap="openSubmit"><text>资料投稿</text><text class="muted">{{submissionLabel}} ›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openSubmit"><text>资料投稿</text><text class="muted">{{submissionLabel}} ›</text></view>
     </view>
 
     <view class="card menu section" wx:if="{{isLoggedIn}}">
@@ -119,14 +119,18 @@
     </view>
 
     <view class="card menu section">
-      <view class="menu-row" bindtap="openFeedback"><text>意见反馈</text><text class="muted">小程序内提交 ›</text></view>
-      <view class="menu-row" bindtap="openWebsite"><text>访问 NKUStudy 网站</text><text>›</text></view>
-      <view class="menu-row" bindtap="openAbout"><text>关于 NKUStudy</text><text>›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openFeedback"><text>意见反馈</text><text class="muted">小程序内提交 ›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openWebsite"><text>访问 NKUStudy 网站</text><text>›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openAbout"><text>关于 NKUStudy</text><text>›</text></view>
     </view>
     <view class="section" wx:if="{{isLoggedIn}}" style="margin-top:16rpx;">
-      <button class="hero-button hero-button--quiet" style="width:100%;color:var(--nk-red, #dc2626);border-color:var(--nk-line, #fecaca);" bindtap="confirmDeleteAccount">注销账号</button>
+      <button class="hero-button hero-button--quiet" hover-class="nk-pressed" hover-stay-time="70" style="width:100%;color:var(--nk-red, #dc2626);border-color:var(--nk-line, #fecaca);" bindtap="confirmDeleteAccount">注销账号</button>
     </view>
-    <view class="profile-note"><view>登录仅用于同步收藏、昵称与本人评价，课程资料仍可免登录浏览</view><view>学生共建 · 非南开大学官方平台</view></view>
+    <view class="profile-note">
+      <view>登录仅用于同步收藏、昵称与本人评价，课程资料仍可免登录浏览</view>
+      <view>学生共建 · 非南开大学官方平台</view>
+      <view class="profile-version">小程序版本 {{miniProgramVersion}}</view>
+    </view>
   </view>
 
   <view class="about-mask" wx:if="{{editingProfile}}" bindtap="closeEditProfile">

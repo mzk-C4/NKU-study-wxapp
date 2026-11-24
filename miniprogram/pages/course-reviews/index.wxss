@@ -35,3 +35,9 @@
 .star { position: relative; display: block; width: 1em; height: 1em; flex: none; }
 .star > text, .star-fill > text { display: block; width: 1em; height: 1em; line-height: 1; }
 .star-fill { position: absolute; top: 0; left: 0; height: 100%; overflow: hidden; color: var(--nk-gold, #D7A63C); }
+
+.helpful-button--active .helpful-icon { animation: nk-acknowledge 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .helpful-button--active .helpful-icon { animation: none; } }
+
+.helpful-button, .review-compose-fab { transition: transform 140ms ease-out, opacity 140ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .helpful-button, .review-compose-fab { transition: none; } }

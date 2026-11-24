@@ -122,6 +122,9 @@ registerThemedPage({
   buildUpdates(items) {
     const POINT_PATTERN = /^([-*•]|(\d+[.、)]))\s*(.+)$/
     return (Array.isArray(items) ? items : []).slice(0, 3).map(item => {
+      const tags = Array.isArray(item.tags) ? item.tags : []
+      const title = String(item.title || '')
+      const suffix = /\s*[（(]([^（）()]+)[）)]\s*$/.exec(title)
       const lines = String(item.summary || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean)
       const lead = []
       const points = []
@@ -137,8 +140,9 @@ registerThemedPage({
       }
       return {
         id: item.id,
-        title: item.title,
+        title: suffix && suffix.index > 0 && tags.includes(suffix[1].trim()) ? title.slice(0, suffix.index) : title,
         updated: item.updated,
+        tags,
         lead: lead.join(' '),
         points: points.map((point, index) => ({ id: index, text: point.text })),
         hasPoints: points.length > 0
@@ -148,8 +152,11 @@ registerThemedPage({
 
   openSearch() { navigation.openSearch() },
   changeSlide(event) {
-    const currentSlide = Number(event.detail.current)
-    if (Number.isInteger(currentSlide) && currentSlide >= 0 && currentSlide < this.data.slides.length) this.setData({ currentSlide })
+    // Display-only state: never feed this value back into swiper.current.
+    // Reapplying current during a circular transition can interrupt native motion.
+    const currentSlide = event && event.detail && event.detail.current
+    if (!Number.isInteger(currentSlide) || currentSlide < 0 || currentSlide >= this.data.slides.length || currentSlide === this.data.currentSlide) return
+    this.setData({ currentSlide })
   },
   toggleCarousel() { this.setData({ carouselPaused: !this.data.carouselPaused }) },
   startCarouselTouch() { this.setData({ carouselTouching: true }) },

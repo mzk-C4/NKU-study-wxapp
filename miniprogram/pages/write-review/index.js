@@ -221,7 +221,8 @@ function createWriteReviewPage(api = publicApi) {
       } else if (this.data.courseId) {
         const course = await api.getCourse(this.data.courseId)
         if (stale()) return
-        const teacherOptions = [...new Set((course.teacher_groups || []).map(item => item && item.teacher_name).filter(Boolean))]
+        const reviewedTeachers = (course.teacher_groups || []).map(item => item && item.teacher_name).filter(Boolean)
+        const teacherOptions = [...new Set([...(course.teachers || []), ...reviewedTeachers])]
         this.setData({ course, teacherOptions, pickerMode: false, isGroupMode: false, isCatalogMode: false, loading: false, error: '', ...rules })
       } else if (this.data.groupCourseTitle) {
         // 从历史评价组进入：course_title 精确命中已有评价组

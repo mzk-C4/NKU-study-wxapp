@@ -240,3 +240,21 @@ test('home keeps only the first three latest updates and handles short or empty 
   assert.deepEqual(page.buildUpdates([]), [])
   assert.deepEqual(page.buildUpdates(null), [])
 })
+
+test('native swiper owns position; change events only update the indicator once', () => {
+  const template = fs.readFileSync(path.join(root, 'miniprogram/pages/home/index.wxml'), 'utf8')
+  const swiperTag = template.match(/<swiper\s[^>]*>/)[0]
+  assert.doesNotMatch(swiperTag, /\bcurrent=/)
+  const page = loadPage('home')
+  let writes = 0
+  page.setData = patch => { writes++; Object.assign(page.data, patch) }
+  // Autoplay, a duplicate event and manual movement across the circular seam.
+  page.changeSlide({ detail: { current: 5, source: 'autoplay' } })
+  page.changeSlide({ detail: { current: 5, source: '' } })
+  page.changeSlide({ detail: { current: 0, source: 'touch' } })
+  assert.equal(writes, 2)
+  assert.equal(page.data.currentSlide, 0)
+  for (const current of [-1, 6, 1.5, null, undefined, NaN]) page.changeSlide({ detail: { current } })
+  page.changeSlide({})
+  assert.equal(writes, 2)
+})

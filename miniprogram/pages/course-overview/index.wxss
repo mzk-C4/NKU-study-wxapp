@@ -18,6 +18,18 @@
 .md-item { position: relative; padding-left: 26rpx; }
 .md-item::before { content: ""; position: absolute; left: 6rpx; top: 15rpx; width: 8rpx; height: 8rpx; border-radius: 50%; background: #D7A63C; }
 .md-link { color: var(--nk-accent, #6B3A8E); text-decoration: underline; }
+.credit-label { margin-top: 24rpx; margin-bottom: 10rpx; color: var(--nk-text, #282230); font-size: 24rpx; font-weight: 600; }
+.credit-names { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.credit-name { box-sizing: border-box; max-width: 100%; padding: 8rpx 14rpx; border: 1rpx solid var(--nk-line, #E8E2EC); border-radius: 12rpx; color: var(--nk-text, #282230); font-size: 24rpx; overflow-wrap: anywhere; word-break: break-word; }
+.credit-empty, .credit-source-detail { color: var(--nk-muted, #6F6972); font-size: 22rpx; line-height: 1.55; }
+.credit-source { display: flex; align-items: flex-start; gap: 14rpx; padding: 16rpx 0; border-top: 1rpx solid var(--nk-line, #E8E2EC); }
+.credit-source:last-child { padding-bottom: 0; }
+.credit-source--pressed { opacity: .7; }
+.credit-platform { flex: 0 0 auto; border: 1rpx solid var(--nk-line, #E8E2EC); border-radius: 10rpx; padding: 4rpx 10rpx; color: var(--nk-accent, #4B1F6F); font-size: 20rpx; line-height: 1.5; }
+.credit-source-info { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
+.credit-source-title { color: var(--nk-text, #282230); font-size: 24rpx; line-height: 1.5; }
+.credit-source-detail { margin-top: 4rpx; }
+.credit-source-action { margin-top: 6rpx; color: var(--nk-accent, #4B1F6F); font-size: 22rpx; }
 .offering { display: flex; align-items: center; gap: 18rpx; padding: 22rpx 0; border-bottom: 1rpx solid var(--nk-line, #E8E2EC); }
 .offering:last-child { border-bottom: 0; }
 .teacher-avatar { width: 66rpx; height: 66rpx; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; border-radius: 50%; color: #FFFFFF; background: var(--nk-primary, #4B1F6F); font-weight: 700; }

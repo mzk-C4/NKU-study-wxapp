@@ -1,3 +1,4 @@
+@import "../../styles/motion.wxss";
 .course { padding: 26rpx 28rpx; margin-bottom: 20rpx; border: 1rpx solid var(--nk-line, #E8E2EC); border-radius: 28rpx; background: var(--nk-surface, #FFFDF8); }
 .course + .course { margin-top: 20rpx; }
 .course-head { display: flex; gap: 18rpx; align-items: stretch; }
@@ -17,3 +18,6 @@
 .course-head { align-items: center; }
 .course-main { flex: 1; min-width: 0; }
 .course { color:var(--nk-text, #211C24); }
+
+.course { transition: transform 140ms ease-out, opacity 140ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .course { transition: none; } }

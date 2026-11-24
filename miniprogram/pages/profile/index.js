@@ -5,6 +5,21 @@ const { publicApi, validateAvatarUrl } = require('../../services/public-api')
 const authSession = require('../../utils/auth-session')
 const learningProfile = require('../../utils/learning-profile')
 
+const PACKAGED_MINIPROGRAM_VERSION = '2.4.3'
+
+function readMiniProgramVersion() {
+  try {
+    const info = typeof wx !== 'undefined' && typeof wx.getAccountInfoSync === 'function' && wx.getAccountInfoSync()
+    const miniProgram = info && info.miniProgram
+    if (miniProgram && miniProgram.envVersion === 'release' && typeof miniProgram.version === 'string') {
+      return miniProgram.version.trim() || PACKAGED_MINIPROGRAM_VERSION
+    }
+  } catch (_) {
+    // Unsupported runtimes still display the version bundled with the code.
+  }
+  return PACKAGED_MINIPROGRAM_VERSION
+}
+
 function learningProfileView(profile) {
   const value = profile || learningProfile.emptyProfile()
   return {
@@ -59,6 +74,7 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
   const canUploadAvatar = () => typeof api.isAvatarUploadAvailable === 'function' && api.isAvatarUploadAvailable() === true
   return {
     data: {
+      miniProgramVersion: PACKAGED_MINIPROGRAM_VERSION,
       user: null,
       userInitial: 'N',
       avatarFailed: false,
@@ -100,7 +116,10 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
       theme.setDark(dark, this)
     },
     onShow() {
-      this.setData({ avatarSupported: typeof wx.canIUse === 'function' && wx.canIUse('button.open-type.chooseAvatar') })
+      this.setData({
+        miniProgramVersion: readMiniProgramVersion(),
+        avatarSupported: typeof wx.canIUse === 'function' && wx.canIUse('button.open-type.chooseAvatar')
+      })
       this.refreshLearningProfile(); this.refresh(); },
     onUnload() { unloaded = true; refreshId++; avatarAttempt++; draftSession = null; uploadedDraft = null },
 

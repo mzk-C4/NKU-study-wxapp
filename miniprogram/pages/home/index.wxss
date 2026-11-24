@@ -45,16 +45,17 @@
   .banner-copy { width: 64%; padding: 24rpx; }
   .banner-title { font-size: 32rpx; }
 }
-.update-row { margin-bottom: 16rpx; padding: 24rpx 26rpx; }
-.update-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.update-title { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 700; line-height: 1.4; }
-.update-date { flex: none; padding: 4rpx 12rpx; border-radius: 999rpx; color: var(--nk-accent, #6B3A8E); background: var(--nk-soft, #F0E7F5); font-size: 18rpx; }
-.update-lead { margin-top: 10rpx; color: var(--nk-muted, #4F4951); font-size: 22rpx; line-height: 1.6; }
+.update-row { width: 100%; max-width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; margin-bottom: 16rpx; padding: 24rpx 26rpx; }
+.update-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16rpx; }
+.update-title { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: break-all; font-size: 26rpx; font-weight: 700; line-height: 1.4; }
+.update-date { flex: none; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; padding: 4rpx 12rpx; border-radius: 999rpx; color: var(--nk-accent, #6B3A8E); background: var(--nk-soft, #F0E7F5); font-size: 18rpx; }
+.update-tags { display: flex; flex-wrap: wrap; gap: 8rpx; margin-top: 10rpx; }
+.update-lead { max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-all; margin-top: 10rpx; color: var(--nk-muted, #4F4951); font-size: 22rpx; line-height: 1.6; }
 .update-points { margin-top: 12rpx; padding-top: 12rpx; border-top: 1rpx dashed var(--nk-line, #E8E2EC); }
 .update-point { display: flex; gap: 12rpx; margin-bottom: 10rpx; }
 .update-point:last-child { margin-bottom: 0; }
 .update-point-dot { flex: none; width: 10rpx; height: 10rpx; margin-top: 12rpx; border-radius: 50%; background: #D7A63C; }
-.update-point-text { flex: 1; color: var(--nk-muted, #4F4951); font-size: 22rpx; line-height: 1.6; }
+.update-point-text { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; word-break: break-all; color: var(--nk-muted, #4F4951); font-size: 22rpx; line-height: 1.6; }
 .update-more { margin-top: 14rpx; color: var(--nk-accent, #6B3A8E); font-size: 20rpx; font-weight: 600; }
 .collaborators { overflow: hidden; padding: 26rpx 28rpx 10rpx; border: 1rpx solid var(--nk-line, #E8E2EC); border-radius: 26rpx; background: var(--nk-surface, #FFFDF8); }
 .collaborators-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20rpx; padding-bottom: 12rpx; }

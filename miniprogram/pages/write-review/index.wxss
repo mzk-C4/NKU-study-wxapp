@@ -62,3 +62,13 @@
   color: var(--nk-accent, #4B1F6F);
   padding: 6rpx 16rpx;
 }
+
+/* Native button press and score selection remain separate states. */
+.rating-star--active { animation: nk-acknowledge 200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+ .rating-star { transition: none; }
+ .rating-star--active { animation: none; transform: none; }
+}
+
+.button--primary { transition: transform 140ms ease-out, opacity 140ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .button--primary { transition: none; } }
