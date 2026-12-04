@@ -32,6 +32,14 @@
 
 ## 零、当前交接快照与同步机制
 
+### 2026-12-05 分支已推送；GitHub main 另有本地没有的 6 个提交
+
+- 负责人授权推送（“推送两个仓库。进行推送”）。本地分支 `feat/mp-announcements-subpackages`（`939b9b4`，自 `main` 8e2608b 切出，含 2 个提交）已推送到 GitHub 同名新分支并建立跟踪；`main` 没有改动，没有创建 PR，没有上传体验版。下方各节里的“未推送”是当时的记录，自本节起以本节为准。
+- 推送前 `git fetch` 时发现：GitHub `main` 已前进到 `cd11d58`，比本地 `main`（8e2608b）多 6 个提交（2026-10-30 至 11-24，作者 mzk-C4：课程与指南体验更新等，94 个文件，+4172/−2149）。本地仓库此前没有获取过这些提交，本分支也不包含它们。
+- 合并预估（`git merge-tree`，没有改动工作区）：与 `origin/main` 合并约有 10 个文件冲突——`docs/API.md`、`docs/COLLABORATION_PLAN.md`、`package.json`、`scripts/check-miniprogram.js`、`miniprogram/pages/guide-assistant/index.{js,wxml,wxss}`（本分支已改成转发页，`origin/main` 在原位置继续修改）、`miniprogram/pages/home/index.wxml`、`miniprogram/utils/markdown.js`、`test/home-community.test.js`、`test/theme.test.js`；另有 `miniprogram/features/guide-assistant/response.js` 在 `origin/main` 新增于本分支已移入分包的目录里。其余重叠文件可以自动合并。
+- 影响：从本分支构建的体验版不包含 `origin/main` 那 6 个提交的内容；向 `main` 提 PR 之前需要先同步 `origin/main` 并解决上述冲突（指南针 AI 问答页要把 `origin/main` 的改动搬到分包路径下），再跑全量测试。本次没有做同步，等负责人决定由谁做、何时做。
+- 本次只补充本节说明，没有修改小程序源码、测试或配置；文档改动不涉及代码，未运行 `npm test`。
+
 ### 2026-12-04 主站上线下载链接接口（关闭模式），可以真机测试了
 
 - 主站 `nkustudy.top` 于 2026-12-04 23:33（北京时间）上线 `GET /api/v1/resources/download-url` 与 `GET /api/v1/network/access`，模式为关闭：`download-url` 返回列表里的公开直链并带 `unrestricted: true`，谁都不拦截。网站侧没有配置签名，Worker 仍是观测模式。
