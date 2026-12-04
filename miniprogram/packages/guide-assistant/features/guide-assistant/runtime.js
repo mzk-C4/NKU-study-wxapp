@@ -1,4 +1,4 @@
-const publicApi = require('../learning-compass/api')
+const publicApi = require('../../../../features/learning-compass/api')
 const auth = require('./auth-bridge')
 const { createGuideAssistantController } = require('./controller')
 const { isMock } = require('./settings')

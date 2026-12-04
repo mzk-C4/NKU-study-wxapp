@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { tokenize, createBuildingSearch } = require('../miniprogram/features/campus-map/search')
-const { buildings, categories } = require('../miniprogram/features/campus-map/data')
+const { tokenize, createBuildingSearch } = require('../miniprogram/packages/campus-map/features/campus-map/search')
+const { buildings, categories } = require('../miniprogram/packages/campus-map/features/campus-map/data')
 const search = createBuildingSearch(buildings, categories)
 
 test('map tokenization supports Chinese unigrams/bigrams, Latin words and full-width input', () => {

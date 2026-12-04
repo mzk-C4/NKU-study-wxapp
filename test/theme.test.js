@@ -69,7 +69,9 @@ test('failed persistence never changes displayed preference and offers a retry m
 })
 test('every registered page owns theme lifecycle and page-meta; no independent system-theme CSS', () => {
   const app = JSON.parse(read('app.json'))
-  for (const route of app.pages) {
+  // 分包页面（校园地图、指南针 AI）与主包页面遵守同一条规则。
+  const routes = app.pages.concat(...(app.subPackages || []).map(item => item.pages.map(page => `${item.root}/${page}`)))
+  for (const route of routes) {
     assert.match(read(route + '.js'), /registerThemedPage\(/, route)
     const template = read(route + '.wxml')
     assert.match(template, /^<page-meta page-style="\{\{themePageStyle\}\}"/, route)
@@ -97,7 +99,8 @@ test('page canvases share the pink-tinted light background and the dark backgrou
     ['pages/guides/index.wxss', '.guides-page'],
     ['features/learning-compass/catalog.wxss', '.catalog-page'],
     ['pages/guide-detail/index.wxss', '.detail-page'],
-    ['pages/campus-map/index.wxss', 'page']
+    ['pages/campus-map/index.wxss', 'page'],
+    ['packages/campus-map/pages/campus-map/index.wxss', 'page']
   ]
   for (const [file, selector] of canvases) {
     const start = read(file).indexOf(selector + ' {')

@@ -336,6 +336,21 @@ function mapHome(rawData) {
   }
 }
 
+// 小程序公告：与 /home 的 announcement（网站首页公告栏）是两份数据，只保留公开字段。
+function mapMpAnnouncements(rawData) {
+  const raw = rawData && typeof rawData === 'object' ? rawData : {}
+  return {
+    revision: toText(raw.revision),
+    items: (Array.isArray(raw.items) ? raw.items : []).map(item => ({
+      id: toText(item && item.id),
+      title: toText(item && item.title),
+      content: toText(item && item.content),
+      popup: Boolean(item && item.popup === true),
+      publishedAt: toText(item && item.publishedAt)
+    }))
+  }
+}
+
 function mapResource(rawResource) {
   const raw = rawResource && typeof rawResource === 'object' ? rawResource : {}
   const downloadUrl = validateResourceDownloadUrl(raw.download_url)
@@ -363,6 +378,21 @@ function mapCourseResources(rawData, courseId) {
     course_id: toText(raw.course_id) || toText(courseId),
     items: resources,
     total: toCount(raw.total == null ? resources.length : raw.total)
+  }
+}
+
+/**
+ * download-url 接口的结果。服务器开启下载限制后，url 是同一域名下 10 分钟内有效的签名链接；
+ * 未开启限制时（unrestricted）url 就是列表里的公开直链。地址不在资源域名下时视为不可用。
+ */
+function mapDownloadUrl(rawData) {
+  const raw = rawData && typeof rawData === 'object' ? rawData : {}
+  const url = validateResourceDownloadUrl(raw.url)
+  return {
+    url,
+    expires_in_seconds: toCount(raw.expiresInSeconds),
+    unrestricted: raw.unrestricted === true,
+    available: Boolean(url)
   }
 }
 
@@ -552,6 +582,10 @@ function createPublicApi(client = request, options = {}) {
     async getHome() {
       return mapHome(await client.get('/home'))
     },
+    async getMpAnnouncements() {
+      if (isReference) return { revision: '', items: [] }
+      return mapMpAnnouncements(await client.get('/mp/announcements'))
+    },
     async getSearchIndex() {
       return mapSearchIndex(await client.get('/search-index'))
     },
@@ -588,6 +622,10 @@ function createPublicApi(client = request, options = {}) {
     async getCourseResources(courseUid) {
       const data = await client.get(`/courses/${encodePathSegment(courseUid)}/resources`)
       return mapCourseResources(data, courseUid)
+    },
+    // path 原样传列表里的公开直链；wx.request 负责整体编码一次，不要在这里先编码。
+    async getDownloadUrl(courseUid, downloadUrl) {
+      return mapDownloadUrl(await client.get('/resources/download-url', { course: courseUid, path: downloadUrl }, { timeout: 10000 }))
     },
     async getReviewGroups() {
       if (isReference) return unavailableReferenceResult()
@@ -801,6 +839,7 @@ module.exports = Object.assign(publicApi, {
   mapCourse,
   mapCourseList,
   mapHome,
+  mapMpAnnouncements,
   mapSearchIndexItem,
   mapSearchIndex,
   mapGuideSummary,
@@ -808,6 +847,7 @@ module.exports = Object.assign(publicApi, {
   mapGuide,
   mapResource,
   mapCourseResources,
+  mapDownloadUrl,
   mapReviewGroup,
   mapReviewGroupList,
   mapUser,

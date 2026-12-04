@@ -3,16 +3,18 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
-const config = require('../miniprogram/features/campus-map-3d/config')
-const links = require('../miniprogram/features/campus-map-3d/links')
+const config = require('../miniprogram/packages/campus-map/features/campus-map-3d/config')
+const links = require('../miniprogram/packages/campus-map/features/campus-map-3d/links')
 const LIBRARY = 'osm-building-616829077'
 const MONUMENT = 'reference-monument-zhou-enlai'
+// 地图已拆到分包：三个页面都在 packages/campus-map/pages 下，页面栈里的 route 不带开头的斜杠。
+const PAGES = 'packages/campus-map/pages'
 
 // Exercise the actual JS-only mini-program modules with isolated platform APIs.
-function harness({ enabled = true, realConfig = false, envVersion = 'develop', route = 'campus-map-3d', options = {}, standalone = false, dark = false, previousRoute = 'pages/campus-map/index' } = {}) {
+function harness({ enabled = true, realConfig = false, envVersion = 'develop', route = 'campus-map-3d', options = {}, standalone = false, dark = false, previousRoute = `${PAGES}/campus-map/index` } = {}) {
   let definition
   const calls = [], ticks = [], patches = [], cache = new Map()
-  const pages = standalone ? [{ route: `pages/${route}/index` }] : [{ route: previousRoute }, { route: `pages/${route}/index` }]
+  const pages = standalone ? [{ route: `${PAGES}/${route}/index` }] : [{ route: previousRoute }, { route: `${PAGES}/${route}/index` }]
   const wx = { getStorageSync: key => key === 'nkustudy_theme_dark' ? dark : '', nextTick: fn => ticks.push(fn) }
   wx.getAccountInfoSync = () => ({ miniProgram: { envVersion } })
   for (const method of ['navigateTo', 'navigateBack', 'redirectTo', 'showToast']) wx[method] = options => calls.push({ method, ...options })
@@ -26,7 +28,7 @@ function harness({ enabled = true, realConfig = false, envVersion = 'develop', r
     factory(request => { assert.ok(request.startsWith('.')); return load(path.resolve(path.dirname(target), request)) }, module, module.exports)
     return module.exports
   }
-  load(path.resolve(__dirname, `../miniprogram/pages/${route}/index.js`))
+  load(path.resolve(__dirname, `../miniprogram/${PAGES}/${route}/index.js`))
   const page = { ...definition, data: JSON.parse(JSON.stringify(definition.data)), setData(patch, done) {
     Object.assign(this.data, patch); patches.push(patch); if (done) done()
   } }
@@ -36,7 +38,7 @@ function harness({ enabled = true, realConfig = false, envVersion = 'develop', r
 
 test('public map entry is enabled in every build without depending on account-info availability', () => {
   assert.equal(config.enabled, true)
-  const source = fs.readFileSync(path.resolve(__dirname, '../miniprogram/features/campus-map-3d/config.js'), 'utf8')
+  const source = fs.readFileSync(path.resolve(__dirname, '../miniprogram/packages/campus-map/features/campus-map-3d/config.js'), 'utf8')
   function allowed(wx) {
     const context = { module: { exports: {} }, wx }
     vm.runInNewContext(source, context)
@@ -68,7 +70,7 @@ test('actual production config enables both the chooser and web-view in develop,
     chooser.page.onShow(); chooser.page.openCampus3d()
     assert.equal(chooser.page.data.map3dAvailable, true, envVersion)
     assert.equal(chooser.calls[0].url, links.pagePath(), envVersion)
-    const web = harness({ realConfig: true, envVersion, previousRoute: 'pages/campus-map-select/index' })
+    const web = harness({ realConfig: true, envVersion, previousRoute: `${PAGES}/campus-map-select/index` })
     web.flush()
     assert.equal(web.page.data.available, true, envVersion)
     assert.equal(web.page.data.webVisible, true, envVersion)
@@ -76,19 +78,20 @@ test('actual production config enables both the chooser and web-view in develop,
   }
 })
 
-test('guide map entry opens the chooser; choices navigate independently and respect the release gate', () => {
+test('guide map entry opens the chooser directly in the subpackage; choices navigate independently and respect the release gate', () => {
   const calls = []
   const context = { module: { exports: {} }, wx: { navigateTo: options => calls.push(options) } }
   vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../miniprogram/utils/navigation.js'), 'utf8'), context)
   context.module.exports.openCampusMap()
-  assert.equal(calls[0].url, '/pages/campus-map-select/index')
+  assert.equal(calls[0].url, `/${PAGES}/campus-map-select/index`)
   const h = harness({ route: 'campus-map-select', dark: true })
   h.page.onShow()
   assert.equal(h.page.data.themeDark, true)
   assert.equal(h.page.data.map3dAvailable, true)
+  assert.equal(h.page.onShareAppMessage().path, `/${PAGES}/campus-map-select/index`, '分享的是分包页面路径，不经过转发页')
   h.page.openTencent(); h.page.openCampus3d()
   assert.equal(h.calls.length, 1)
-  assert.equal(h.calls[0].url, '/pages/campus-map/index')
+  assert.equal(h.calls[0].url, `/${PAGES}/campus-map/index`)
   h.calls[0].complete()
   h.page.openCampus3d()
   assert.equal(h.calls[1].url, links.pagePath())
@@ -101,11 +104,11 @@ test('guide map entry opens the chooser; choices navigate independently and resp
   assert.equal(closed.page.data.map3dAvailable, false)
   assert.equal(closed.calls[0].method, 'showToast')
   closed.page.openTencent()
-  assert.equal(closed.calls[1].url, '/pages/campus-map/index')
+  assert.equal(closed.calls[1].url, `/${PAGES}/campus-map/index`)
 })
 
 test('web page entered through the chooser returns to it after a load failure', () => {
-  const h = harness({ previousRoute: 'pages/campus-map-select/index' })
+  const h = harness({ previousRoute: `${PAGES}/campus-map-select/index` })
   h.flush()
   assert.equal(h.page.data.fromSelection, true)
   assert.equal(h.page.data.url, links.webUrl())
@@ -168,7 +171,7 @@ test('return to previous native map uses navigateBack without altering its state
   native.page.search({ detail: { value: '图书馆' } })
   native.page.selectById(native.page.data.places[0].markerId)
   const state = JSON.stringify(native.page.data)
-  const h = harness(); h.pages[0] = { ...native.page, route: 'pages/campus-map/index' }; h.flush()
+  const h = harness(); h.pages[0] = { ...native.page, route: `${PAGES}/campus-map/index` }; h.flush()
   h.page.returnToMap(); h.page.returnToMap()
   assert.equal(h.calls.length, 1)
   assert.equal(h.calls[0].method, 'navigateBack')

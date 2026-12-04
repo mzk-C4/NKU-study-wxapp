@@ -6,7 +6,7 @@ const {
   appendCompletedRound,
   completedRounds,
   createGuideAssistantController
-} = require('../miniprogram/features/guide-assistant/controller')
+} = require('../miniprogram/packages/guide-assistant/features/guide-assistant/controller')
 
 function success(answer = '回答', overrides = {}) {
   return {

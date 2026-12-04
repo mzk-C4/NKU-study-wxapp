@@ -5,7 +5,7 @@ const theme = require('../../utils/theme')
 const { publicApi } = require('../../services/public-api')
 const navigation = require('../../utils/navigation')
 const { HOME_SLIDES } = require('../../features/home-carousel')
-const { homeAnnouncementView, createAnnouncementReader } = require('../../features/home-announcement')
+const { homeAnnouncementView, createAnnouncementReader, createAnnouncementLoader } = require('../../features/home-announcement')
 const { openHinku } = require('../../utils/partner-mini-program')
 const { createIntroController } = require('../../features/launch-intro')
 const communitySupport = require('../../features/community-support/index')
@@ -27,7 +27,6 @@ registerThemedPage({
     latestUpdates: [],
     announcement: null,
     announcementOpen: false,
-    partnerPreviewOpen: false,
     collaborators: [
       { id: 'mzk', name: '马兆坤', identity: '2512538', account: 'M_zepher_king' },
       { id: 'nkulife', name: '南开指南针', identity: 'nkulife_', account: 'guideNO1' },
@@ -47,20 +46,24 @@ registerThemedPage({
       this.introController.start()
     }
     this.announcementReader = createAnnouncementReader(wx)
+    this.announcementLoader = createAnnouncementLoader(publicApi, wx)
     this.homeStarted = true
     this.loadSiteStatus(reportVisit('/mp/home'), true)
     this.loadHome()
+    this.loadAnnouncements()
   },
   onShow() {
     this.setData({ carouselVisible: true })
     this.refreshSiteStatus()
     if (this.homeStarted && !this.homeRequest) this.loadHome(true)
+    if (this.homeStarted && !this.announcementRequest) this.loadAnnouncements()
   },
   onHide() { this.skipIntro(); this.setData({ carouselVisible: false, carouselTouching: false }) },
   onUnload() { this.skipIntro(); this.unloaded = true; this.setData({ carouselVisible: false }) },
   skipIntro() { if (this.introController) this.introController.finish() },
   onPullDownRefresh() {
     this.loadSiteStatus(getVisitStats())
+    this.loadAnnouncements()
     this.loadHome().finally(() => wx.stopPullDownRefresh())
   },
 
@@ -93,29 +96,50 @@ registerThemedPage({
       this.setData({ home, latestUpdates: this.buildUpdates(home.latest_updates), loading: false, error: '' })
     } catch (error) {
       if (!this.unloaded) communitySupport.setPublic(null)
-      if (!this.unloaded && !this.data.announcement) this.updateAnnouncement(null)
       if (!this.unloaded && (silent !== true || !this.data.home)) this.setData({ loading: false, error: error.message })
     } finally { this.homeRequest = null } })()
     return this.homeRequest
   },
 
-  updateAnnouncement(value) {
-    const announcement = homeAnnouncementView(value)
+  // 小程序公告与 /home 分开请求：任何一边失败都不影响另一边。加载器自己处理失败（退回缓存），不会抛错。
+  loadAnnouncements() {
+    if (this.announcementRequest) return this.announcementRequest
+    if (!this.announcementLoader) return Promise.resolve()
+    this.announcementRequest = (async () => { try {
+      const payload = await this.announcementLoader.load()
+      if (!this.unloaded) this.updateAnnouncement(payload)
+    } finally { this.announcementRequest = null } })()
+    return this.announcementRequest
+  },
+
+  updateAnnouncement(payload) {
+    const announcement = homeAnnouncementView(payload)
     const unread = this.announcementReader && this.announcementReader.isUnread(announcement)
     this.setData({ announcement, announcementOpen: Boolean(this.data.announcementOpen || unread) })
   },
   openAnnouncement() { if (this.data.announcement) this.setData({ announcementOpen: true }) },
   closeAnnouncement() {
     if (this.announcementReader) this.announcementReader.dismiss(this.data.announcement)
-    this.setData({ announcementOpen: false, partnerPreviewOpen: false })
+    this.setData({ announcementOpen: false })
   },
-  togglePartnerPreview() { this.setData({ partnerPreviewOpen: !this.data.partnerPreviewOpen }) },
-  previewBetaQr() {
-    const image = this.data.announcement.partner.group.image
-    wx.previewImage({ current: image, urls: [image], showmenu: true,
-      fail: () => wx.showToast({ title: '暂时无法打开二维码，请重试', icon: 'none' }) })
+  previewAnnouncementImage(event) {
+    const src = String(event.currentTarget.dataset.src || '')
+    if (!/^https:\/\/[^\s<>]+$/i.test(src)) return
+    // showmenu 保留「保存图片」：二维码一类的配图要能存到相册。
+    wx.previewImage({ current: src, urls: [src], showmenu: true,
+      fail: () => wx.showToast({ title: '图片打开失败，请重试', icon: 'none' }) })
   },
-  openNkuCs() { wx.navigateTo({ url: '/pages/nkucs-web/index' }) },
+  // 小程序不能直接打开外链：站内能去的页面直接去，其余复制链接让用户到浏览器打开。
+  openAnnouncementLink(event) {
+    const href = String(event.currentTarget.dataset.href || '')
+    if (!/^https:\/\/[^\s<>]+$/i.test(href)) return
+    const host = (/^https:\/\/([^/?#]+)/i.exec(href) || [])[1].toLowerCase()
+    if (host === 'nkucs.icu' || host.endsWith('.nkucs.icu')) wx.navigateTo({ url: '/pages/nkucs-web/index' })
+    else if (/^https:\/\/nkustudy\.top\/feedback(?:[/?#]|$)/i.test(href)) wx.navigateTo({ url: '/pages/feedback/index' })
+    else wx.setClipboardData({ data: href,
+      success: () => wx.showToast({ title: '链接已复制，请在浏览器打开', icon: 'none' }),
+      fail: () => wx.showToast({ title: '复制失败，请重试', icon: 'none' }) })
+  },
   noop() {},
 
   // 把多行简介整理为「引导语 + 分点要点」：带序号或圆点开头的行进入要点，其余按顺序归入引导语或上一个要点

@@ -101,7 +101,7 @@ function installWx(t, overrides = {}) {
 }
 
 function capturePage() {
-  const modulePath = require.resolve(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.js'))
+  const modulePath = require.resolve(path.join(projectRoot, 'miniprogram/packages/guide-assistant/pages/guide-assistant/index.js'))
   const previousPage = global.Page
   let definition
   global.Page = value => { definition = value }

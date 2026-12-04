@@ -1,7 +1,8 @@
 const config = require('./config')
 const ids = new Set(require('./place-ids'))
-const PAGE = '/pages/campus-map-3d/index'
-const NATIVE = '/pages/campus-map/index?campusId=j'
+// 地图已拆到分包：页面都在 packages/campus-map 下，路径以 /packages/ 开头。
+const PAGE = '/packages/campus-map/pages/campus-map-3d/index'
+const NATIVE = '/packages/campus-map/pages/campus-map/index?campusId=j'
 
 function buildingId(value) {
   return typeof value === 'string' && ids.has(value) ? value : ''

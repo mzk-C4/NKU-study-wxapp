@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const catalog = require('../miniprogram/features/learning-compass/catalog')
-const controller = require('../miniprogram/features/guide-assistant/controller')
+const controller = require('../miniprogram/packages/guide-assistant/features/guide-assistant/controller')
 const { buildAssistantRequest } = require('../miniprogram/features/learning-compass/api')
 function item(id,title,summary='',kind='guide') {
   return {id,title,summary,kind,key:kind+':'+id,topics:['study']}

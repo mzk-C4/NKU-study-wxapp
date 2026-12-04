@@ -33,11 +33,11 @@ function openGuideDocuments() {
 
 function openGuideAssistant(question = '') {
   const value = Array.from(String(question == null ? '' : question).trim()).slice(0, 1000).join('')
-  wx.navigateTo({ url: '/pages/guide-assistant/index' + (value ? '?question=' + encodeURIComponent(value) : '') })
+  wx.navigateTo({ url: '/packages/guide-assistant/pages/guide-assistant/index' + (value ? '?question=' + encodeURIComponent(value) : '') })
 }
 
 function openCampusMap() {
-  wx.navigateTo({ url: '/pages/campus-map-select/index' })
+  wx.navigateTo({ url: '/packages/campus-map/pages/campus-map-select/index' })
 }
 
 module.exports = {

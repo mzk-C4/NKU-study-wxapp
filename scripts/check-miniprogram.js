@@ -30,7 +30,20 @@ function checkComponentReferences(file) {
   }
 }
 
+// 分包页面写成 <root>/<page>，与主包页面一起检查四个文件是否齐全。
+const subPackages = app.subPackages || app.subpackages || []
+const packageRoots = subPackages.map(item => String(item.root || '').replace(/\/$/, ''))
+const subPages = subPackages.flatMap((item, index) => (item.pages || []).map(page => `${packageRoots[index]}/${page}`))
+const registeredPages = [...app.pages, ...subPages]
+if (new Set(registeredPages).size !== registeredPages.length) fail('页面重复注册')
+for (const root of packageRoots) {
+  if (!root || root.startsWith('/')) fail(`分包 root 必须是不以 / 开头的相对目录：${root}`)
+  if (packageRoots.some(other => other !== root && root.startsWith(`${other}/`))) fail(`分包根目录不能嵌套在另一个分包里：${root}`)
+}
 for (const page of app.pages) {
+  if (packageRoots.some(root => page.startsWith(`${root}/`))) fail(`主包页面不能放在分包目录内：${page}`)
+}
+for (const page of registeredPages) {
   for (const extension of ['json', 'js', 'wxml', 'wxss']) {
     const file = path.join(miniRoot, `${page}.${extension}`)
     if (!fs.existsSync(file)) fail(`页面文件缺失：${path.relative(root, file)}`)
@@ -39,6 +52,31 @@ for (const page of app.pages) {
 
 const tabPages = new Set((app.tabBar?.list || []).map(item => item.pagePath))
 for (const page of tabPages) if (!app.pages.includes(page)) fail(`TabBar 页面未注册：${page}`)
+
+// 分包里的文件要等分包下载后才有：主包不能引用分包的 JS 和资源，分包之间也不能互相引用。
+// 分包页面的路由（navigateTo / redirectTo 的 url，都在 <root>/pages/ 下）不受这条限制。
+const packageDirectories = packageRoots.map(root => ({ root, directory: path.join(miniRoot, root) }))
+const packageOf = file => packageDirectories.find(item => file === item.directory || file.startsWith(item.directory + path.sep))
+for (const file of walk(miniRoot)) {
+  if (!/\.(?:js|wxml|wxss|json|wxs)$/.test(file)) continue
+  const owner = packageOf(file)
+  const source = fs.readFileSync(file, 'utf8')
+  const requires = file.endsWith('.js')
+    ? [...source.matchAll(/require\(\s*['"](\.[^'"]+)['"]\s*\)/g)].map(match => path.resolve(path.dirname(file), match[1]))
+    : []
+  // 相对 require 必须解析得到真实文件：页面搬进分包后目录变深，写错 ../ 在这里就能发现，不用等开发者工具编译。
+  for (const target of requires) {
+    if (![target, `${target}.js`, path.join(target, 'index.js')].some(candidate => fs.existsSync(candidate) && fs.statSync(candidate).isFile())) {
+      fail(`require 的文件不存在：${path.relative(root, file)} -> ${path.relative(root, target)}`)
+    }
+  }
+  for (const item of packageDirectories) {
+    if (item === owner) continue
+    const label = owner ? `分包 ${owner.root} 不能引用分包 ${item.root}` : '主包不能引用分包'
+    if (requires.some(target => target === item.directory || target.startsWith(item.directory + path.sep))) fail(`${label}的 JS：${path.relative(root, file)}`)
+    if (new RegExp(`/${item.root}/(?!pages/)`).test(source)) fail(`${label}的文件：${path.relative(root, file)}`)
+  }
+}
 
 for (const file of walk(miniRoot)) {
   const relative = path.relative(root, file)
@@ -90,7 +128,9 @@ for (const file of runtimeJavaScript) {
   }
 }
 
-const pageJavaScript = [path.join(miniRoot, 'pages'), path.join(miniRoot, 'components')].flatMap(walk).filter(file => file.endsWith('.js'))
+// 页面目录包括分包里的页面：页面或组件不得直接请求这条规则对分包页面同样成立。
+const pageJavaScript = ['pages', 'components', 'packages'].map(name => path.join(miniRoot, name)).filter(file => fs.existsSync(file))
+  .flatMap(walk).filter(file => file.endsWith('.js'))
 const directPublicPath = /['"`]\/(?:health|home|search-index(?:\/|['"`])|guides(?:\/|['"`])|courses(?:\/|['"`])|review-groups(?:\/|['"`])|reviews(?:\/|['"`])|auth(?:\/|['"`])|me(?:\/|['"`])|favorites(?:\/|['"`]))/
 for (const file of pageJavaScript) {
   const source = fs.readFileSync(file, 'utf8')
@@ -132,4 +172,4 @@ if (failures.length) {
   console.error(failures.map(item => `- ${item}`).join('\n'))
   process.exit(1)
 }
-console.log(`NKUStudy 小程序静态检查通过：${app.pages.length} 个页面，${tabPages.size} 个 Tab。`)
+console.log(`NKUStudy 小程序静态检查通过：主包 ${app.pages.length} 个页面，${subPackages.length} 个分包共 ${subPages.length} 个页面，${tabPages.size} 个 Tab。`)

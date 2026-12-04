@@ -43,21 +43,36 @@ registerThemedPage({
     }
   },
 
-  copyLink() {
+  // 网站开启下载限制后，公开直链打不开：每次下载或复制前，先向网站换一条 10 分钟内有效的链接。
+  downloadLinkFor(resource) {
+    return publicApi.getDownloadUrl(resource.course_id || this.data.courseId, resource.download_url)
+  },
+
+  async copyLink() {
     const res = this.data.resource
     if (!res || !res.download_url) {
       wx.showToast({ title: '暂无下载链接', icon: 'none' })
       return
     }
+    let link = null
+    try {
+      link = await this.downloadLinkFor(res)
+    } catch (error) {
+      link = null
+    }
     wx.setClipboardData({
-      data: res.download_url,
-      success: () => wx.showToast({ title: '链接已复制', icon: 'success' })
+      // 换不到临时链接（例如不在校园网）时退回原始链接，并在提示里说明。
+      data: link?.url || res.download_url,
+      success: () => wx.showToast({ title: link?.url ? '链接已复制，10 分钟内有效' : '已复制原始链接', icon: 'none' })
     })
   },
 
   download() {
     if (this.data.resource) {
-      downloadResource(this.data.resource, { onReport: () => this.reportExpired() })
+      downloadResource(this.data.resource, {
+        onReport: () => this.reportExpired(),
+        resolveDownloadUrl: resource => this.downloadLinkFor(resource)
+      })
     }
   },
 

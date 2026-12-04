@@ -1,6 +1,3 @@
 {
-  "navigationStyle": "custom",
-  "navigationBarTitleText": "学习和生活指南针",
-  "backgroundColor": "#FBF9FC",
-  "backgroundTextStyle": "dark"
+  "navigationBarTitleText": "学习和生活指南针"
 }

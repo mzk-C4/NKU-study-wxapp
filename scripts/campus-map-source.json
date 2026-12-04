@@ -2,7 +2,7 @@
   "revision": "20ad5fcb42de480192df8aa480936f4409d2dc45",
   "images": {
     "/map/pic/nankai-main-building.png": {
-      "src": "/assets/campus-map/nankai-main-building.png",
+      "src": "/packages/campus-map/assets/campus-map/nankai-main-building.png",
       "caption": "南开大学主楼与周恩来总理塑像"
     }
   },

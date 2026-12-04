@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { SEEN_KEY, NKUCS_URL, announcementView, homeAnnouncementView, announcementText, createAnnouncementReader } = require('../miniprogram/features/home-announcement')
+const { SEEN_KEY, CACHE_KEY, NKUCS_URL, MAX_ITEMS, homeAnnouncementView, announcementText, createAnnouncementReader, createAnnouncementLoader } = require('../miniprogram/features/home-announcement')
 const { publicApi } = require('../miniprogram/services/public-api')
 const feedbackApi = require('../miniprogram/utils/feedback-api')
 const auth = require('../miniprogram/utils/auth-session')
@@ -21,17 +21,25 @@ function page(name) {
   return result
 }
 
-test('announcement dismissal persists only for exact content and storage failures are non-blocking', () => {
-  const store = new Map()
-  const storage = { getStorageSync: k => store.get(k), setStorageSync: (k, v) => store.set(k, v) }
+// 小程序公告由网站后台「内容管理 → 小程序公告」保存，接口返回 { revision, items }；这里是一条勾选了弹出提示的公告。
+function payload(items) { return { revision: 'rev-1', items } }
+const NOTICE = { id: 'a-notice01', title: '内测公告 第一版', content: '第一版正文', popup: true, publishedAt: '2026-12-01T08:00:00.000Z' }
+function memoryStorage(store = new Map()) {
+  return { store, getStorageSync: key => store.get(key), setStorageSync: (key, value) => store.set(key, value), removeStorageSync: key => store.delete(key) }
+}
+
+test('popup dismissal is remembered by announcement id and storage failures are non-blocking', () => {
+  const storage = memoryStorage()
   let reader = createAnnouncementReader(storage)
-  const first = announcementView('内测公告 第一版')
+  const first = homeAnnouncementView(payload([NOTICE]))
   assert.equal(reader.isUnread(first), true)
   reader.dismiss(first)
-  assert.equal(store.get(SEEN_KEY), first.revision)
+  assert.equal(storage.store.get(SEEN_KEY), 'a-notice01')
   reader = createAnnouncementReader(storage)
-  assert.equal(reader.isUnread(first), false)
-  assert.equal(reader.isUnread(announcementView('内测公告 第二版')), true)
+  assert.equal(reader.isUnread(first), false, '同一条看过就不再弹')
+  assert.equal(reader.isUnread(homeAnnouncementView(payload([{ ...NOTICE, content: '改了正文' }]))), false, '改正文不改 id，不会重新弹')
+  assert.equal(reader.isUnread(homeAnnouncementView(payload([{ ...NOTICE, id: 'a-notice02' }]))), true, '新的弹出公告会再弹')
+  assert.equal(reader.isUnread(homeAnnouncementView(payload([{ ...NOTICE, popup: false }]))), false, '没勾选弹出的公告不自动弹')
   assert.equal(reader.isUnread(null), false)
   const broken = createAnnouncementReader({ getStorageSync() { throw Error() }, setStorageSync() { throw Error() } })
   assert.equal(broken.isUnread(first), true)
@@ -39,17 +47,44 @@ test('announcement dismissal persists only for exact content and storage failure
   assert.equal(broken.isUnread(first), false)
 })
 
-test('announcement renders only NKUCS as a trusted clickable destination', () => {
-  assert.equal(announcementView('  '), null)
-  const notice = announcementView(`感谢[NKUCS.ICU](${NKUCS_URL})授权\n[x](https://evil.example)`)
-  assert.deepEqual(notice.parts.filter(x => x.link).map(x => x.text), ['NKUCS.ICU'])
-  assert.ok(notice.parts.some(x => x.text.includes('https://evil.example')))
-  assert.equal(notice.preview.includes('[NKUCS'), false)
+test('announcement view lists items newest first with rendered Markdown, safe images and a local date', () => {
+  assert.equal(homeAnnouncementView(null), null)
+  assert.equal(homeAnnouncementView(payload([])), null)
+  const noon = new Date('2026-12-02T12:00:00.000Z')
+  const view = homeAnnouncementView(payload([
+    { id: 'a-notice02', title: ' 第二条 ', content: '## 小标题\n![合作主视觉](https://resources.nkustudy.top/content/mp-announcements/a.png)\n![内嵌](data:image/png;base64,iVBORw0KGgo=)\n[官网](https://nkustudy.top/)', popup: true, publishedAt: noon.toISOString() },
+    { id: 'a-notice01', title: '第一条', content: '正文', popup: false, publishedAt: 'not-a-date' }
+  ]))
+  assert.deepEqual(view.items.map(item => [item.id, item.title, item.popup, item.date]), [
+    // 正午 UTC 在所有时区都是同一个日历日，这里不依赖测试机的时区。
+    ['a-notice02', '第二条', true, '2026-12-02'],
+    ['a-notice01', '第一条', false, '']
+  ])
+  assert.equal(view.preview, '第二条', '公告栏显示最新一条的标题')
+  assert.equal(view.popupId, 'a-notice02')
+  assert.equal(view.count, 2)
+  assert.equal(view.revision, 'rev-1')
+  assert.deepEqual(view.items[0].blocks.map(block => block.type), ['heading', 'image', 'paragraph'])
+  assert.deepEqual(view.items[0].blocks[1], { id: 'block-1', type: 'image', src: 'https://resources.nkustudy.top/content/mp-announcements/a.png', alt: '合作主视觉' })
+  assert.equal(announcementText(view), '第二条\n小标题\n官网', '提醒弹窗只取要弹出的那条，图片不占文字')
+  assert.equal(homeAnnouncementView(payload(Array.from({ length: 25 }, (_, index) => ({ ...NOTICE, id: `a-many0${index}`, popup: false })))).count, MAX_ITEMS)
+  assert.equal(homeAnnouncementView({ items: [NOTICE] }).revision.includes('a-notice01'), true, '接口没给 revision 时用内容自己算')
+})
+
+test('announcement dialog renders the remote list with previewable images and no hard-coded partner notice', () => {
   const markup = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/home/index.wxml'), 'utf8')
   assert.ok(markup.indexOf('class="search-box home-search"') < markup.indexOf('class="announcement-bar"'))
   assert.ok(markup.indexOf('class="announcement-bar"') < markup.indexOf('class="home-carousel section"'))
   assert.match(markup, /!announcementOpen/)
-  assert.match(markup, /bindtap="openNkuCs"/)
+  assert.match(markup, /wx:for="\{\{announcement\.items\}\}" wx:key="id"/)
+  assert.match(markup, /wx:for="\{\{item\.blocks\}\}" wx:key="id" wx:for-item="block"/)
+  assert.match(markup, /wx:elif="\{\{block\.type === 'image'\}\}" class="notice-image" src="\{\{block\.src\}\}" mode="widthFix"[^>]*data-src="\{\{block\.src\}\}" bindtap="previewAnnouncementImage"/)
+  for (const type of ['heading', 'list-item', 'blockquote', 'table']) assert.ok(markup.includes(`block.type === '${type}'`), type)
+  assert.match(markup, /bindtap="openAnnouncementLink"/)
+  assert.doesNotMatch(markup, /partner-|previewBetaQr|openNkuCs|togglePartnerPreview|hinku-preview|beta-group\.jpg/, '硬编码的合作公告不再是公告弹窗的一部分')
+  const styles = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/home/index.wxss'), 'utf8')
+  assert.match(styles, /\.notice-image\s*\{[^}]*width:\s*100%/)
+  assert.doesNotMatch(styles, /partner-|announcement-qr/)
 })
 
 test('home header keeps site statistics beside the brand and limits announcement spacing', () => {
@@ -60,31 +95,109 @@ test('home header keeps site statistics beside the brand and limits announcement
   assert.match(styles, /\.announcement-bar\s*\+\s*\.home-carousel\s*\{[^}]*margin-top:\s*16rpx/)
 })
 
-test('home refresh deduplicates, shows changed notices, keeps content on transient failures', async t => {
+test('announcement loader caches the last successful list for offline launches and lets it expire after a week', async () => {
+  const storage = memoryStorage()
+  let now = Date.parse('2026-12-04T08:00:00.000Z')
+  const failing = createAnnouncementLoader({ getMpAnnouncements: async () => { throw Object.assign(Error('接口不存在。'), { statusCode: 404 }) } }, storage, () => now)
+  assert.equal(await failing.load(), null, '没有缓存时离线就是没有公告')
+  await createAnnouncementLoader({ getMpAnnouncements: async () => payload([NOTICE]) }, storage, () => now).load()
+  assert.deepEqual(storage.store.get(CACHE_KEY), { savedAt: now, payload: payload([NOTICE]) })
+  assert.deepEqual(await failing.load(), payload([NOTICE]), '请求失败退回缓存')
+  now += 8 * 24 * 60 * 60 * 1000
+  assert.equal(await failing.load(), null, '缓存超过 7 天不再使用')
+  await createAnnouncementLoader({ getMpAnnouncements: async () => payload([]) }, storage, () => now).load()
+  assert.equal(storage.store.has(CACHE_KEY), false, '空列表是有效结果：清掉缓存，不继续展示旧公告')
+  const many = payload(Array.from({ length: 25 }, (_, index) => ({ id: `a-many0${index}`, title: `公告 ${index}`, content: '正文', popup: false })))
+  assert.equal((await createAnnouncementLoader({ getMpAnnouncements: async () => many }, storage, () => now).load()).items.length, MAX_ITEMS, '最多缓存 20 条')
+  const noRemove = createAnnouncementLoader({ getMpAnnouncements: async () => payload([]) }, { getStorageSync: () => null, setStorageSync() {} })
+  assert.deepEqual(await noRemove.load(), payload([]), '旧基础库没有 removeStorageSync 也不报错')
+  const unwritable = createAnnouncementLoader({ getMpAnnouncements: async () => payload([NOTICE]) }, { getStorageSync() { throw Error() }, setStorageSync() { throw Error('quota') } })
+  assert.deepEqual(await unwritable.load(), payload([NOTICE]), '缓存写不进去不影响本次展示')
+})
+
+test('home refresh opens only an unread popup announcement and keeps the last content when requests fail', async t => {
   const original = global.wx
-  const map = new Map()
-  global.wx = { getStorageSync: k => map.get(k), setStorageSync: (k, v) => map.set(k, v) }
+  global.wx = memoryStorage()
   t.after(() => { global.wx = original })
   const home = page('home')
   home.announcementReader = createAnnouncementReader(global.wx)
   let resolve
-  t.mock.method(publicApi, 'getHome', () => new Promise(r => { resolve = r }))
-  const pending = home.loadHome()
-  assert.equal(home.loadHome(), pending)
-  resolve({ announcement: '第一条内测公告', latest_updates: [] })
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: () => new Promise(r => { resolve = r }) }, global.wx)
+  const pending = home.loadAnnouncements()
+  assert.equal(home.loadAnnouncements(), pending, '进行中的请求不重复发起')
+  resolve(payload([NOTICE]))
   await pending
   assert.equal(home.data.announcementOpen, true)
+  assert.equal(home.data.announcement.preview, '内测公告 第一版')
   home.closeAnnouncement()
-  t.mock.method(publicApi, 'getHome', async () => ({ announcement: '第一条内测公告', latest_updates: [] }))
-  await home.loadHome(true)
+  assert.equal(global.wx.store.get(SEEN_KEY), 'a-notice01')
   assert.equal(home.data.announcementOpen, false)
-  t.mock.method(publicApi, 'getHome', async () => ({ announcement: '第二条内测公告', latest_updates: [] }))
-  await home.loadHome(true)
-  assert.equal(home.data.announcementOpen, true)
-  t.mock.method(publicApi, 'getHome', async () => { throw Error('offline') })
-  await home.loadHome(true)
+  // 同一条改正文不再弹；没勾选弹出的新公告只进列表。
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: async () => payload([{ ...NOTICE, content: '改了正文' }, { id: 'a-plain01', title: '普通公告', content: '不弹', popup: false }]) }, global.wx)
+  await home.loadAnnouncements()
+  assert.equal(home.data.announcementOpen, false)
+  assert.equal(home.data.announcement.count, 2)
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: async () => payload([{ ...NOTICE, id: 'a-notice02' }]) }, global.wx)
+  await home.loadAnnouncements()
+  assert.equal(home.data.announcementOpen, true, '新的弹出公告再弹一次')
+  home.closeAnnouncement()
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: async () => { throw Error('offline') } }, global.wx)
+  await home.loadAnnouncements()
   assert.equal(home.data.error, '')
-  assert.equal(home.data.announcement.revision, homeAnnouncementView('第二条内测公告').revision)
+  assert.deepEqual(home.data.announcement.items.map(item => item.id), ['a-notice02'], '请求失败时保留上次内容')
+  t.mock.method(publicApi, 'getHome', async () => { throw Error('offline') })
+  await home.loadHome()
+  assert.ok(home.data.announcement, '/home 失败不影响公告')
+  assert.equal(home.data.announcementOpen, false)
+  home.openAnnouncement()
+  assert.equal(home.data.announcementOpen, true)
+})
+
+test('first launch with no network and no cache shows no announcement and leaves no error behind', async t => {
+  const original = global.wx
+  global.wx = memoryStorage()
+  t.after(() => { global.wx = original })
+  t.mock.method(publicApi, 'getHome', async () => { throw Error('offline') })
+  const home = page('home')
+  home.announcementReader = createAnnouncementReader(global.wx)
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: async () => { throw Error('offline') } }, global.wx)
+  await home.loadHome()
+  await home.loadAnnouncements()
+  assert.equal(home.data.announcement, null)
+  assert.equal(home.data.announcementOpen, false)
+  assert.equal(home.data.error, 'offline', '/home 自己的错误照常显示')
+})
+
+test('announcement images preview only over https and links go to in-app pages or the clipboard', t => {
+  const original = global.wx
+  t.after(() => { global.wx = original })
+  const previews = [], copied = [], toasts = [], navigations = []
+  global.wx = { previewImage: options => previews.push(options), setClipboardData: options => { copied.push(options.data); if (options.success) options.success() },
+    showToast: options => toasts.push(options), navigateTo: options => navigations.push(options) }
+  const home = page('home')
+  const src = 'https://resources.nkustudy.top/content/mp-announcements/a.png'
+  home.previewAnnouncementImage({ currentTarget: { dataset: { src } } })
+  assert.equal(previews.length, 1)
+  assert.equal(previews[0].current, src)
+  assert.deepEqual(previews[0].urls, [src])
+  assert.equal(previews[0].showmenu, true, '保留保存图片的菜单，二维码一类配图要能存下来')
+  for (const unsafe of ['data:image/png;base64,iVBORw0KGgo=', 'http://example.com/a.png', 'javascript:alert(1)', '']) {
+    home.previewAnnouncementImage({ currentTarget: { dataset: { src: unsafe } } })
+  }
+  assert.equal(previews.length, 1)
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'https://nkucs.icu/#/?id=nkucsicu' } } })
+  assert.equal(navigations[0].url, '/pages/nkucs-web/index')
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'https://nkustudy.top/feedback?course=1' } } })
+  assert.equal(navigations[1].url, '/pages/feedback/index')
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'https://example.com/a?b=1' } } })
+  assert.deepEqual(copied, ['https://example.com/a?b=1'])
+  assert.match(toasts[0].title, /链接已复制/)
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'https://nkustudy.top.evil.test/feedback' } } })
+  assert.equal(copied.length, 2, '不是站内页面就复制，不跳转')
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'javascript:alert(1)' } } })
+  home.openAnnouncementLink({ currentTarget: { dataset: { href: 'http://example.com/' } } })
+  assert.equal(navigations.length, 2)
+  assert.equal(copied.length, 2)
 })
 
 test('native submission requires a valid session and reports actual content-feedback acceptance', async t => {
@@ -112,65 +225,30 @@ test('native submission requires a valid session and reports actual content-feed
   assert.equal(stored.has('nkustudy_submissions'), false)
 })
 
-test('partnership notice stays dismissed across online and offline launches without forgetting remote notices', () => {
-  const store = new Map()
-  const storage = { getStorageSync: key => store.get(key), setStorageSync: (key, value) => store.set(key, value) }
-  const reader = createAnnouncementReader(storage)
-  const notice = homeAnnouncementView('已有平台公告 NKUCS.ICU')
-  assert.equal(reader.isUnread(notice), true)
-  assert.deepEqual(notice.partner.services, ['课表查询', '班车查询', '校园卡余额', '电费查询'])
-  assert.match(announcementText(notice), /学校公告和场地预约/)
-  assert.ok(notice.parts.some(part => part.link))
-  reader.dismiss(notice)
-  const reopened = createAnnouncementReader(storage)
-  assert.equal(reopened.isUnread(homeAnnouncementView(null)), false)
-  reopened.dismiss(homeAnnouncementView(null))
-  assert.equal(store.get(SEEN_KEY), '已有平台公告 NKUCS.ICU')
-  assert.equal(reopened.isUnread(notice), false)
-  assert.equal(reopened.isUnread(homeAnnouncementView('更新后的平台公告')), true)
-})
-
-test('first home request failure still opens the local partnership notice and dismissal survives a reload', async t => {
-  const old = global.wx
-  t.after(() => { global.wx = old })
-  const stored = new Map()
-  global.wx = { getStorageSync: key => stored.get(key), setStorageSync: (key, value) => stored.set(key, value) }
-  t.mock.method(publicApi, 'getHome', async () => { throw Error('offline') })
-  const home = page('home')
-  home.announcementReader = createAnnouncementReader(global.wx)
-  await home.loadHome()
-  assert.equal(home.data.announcementOpen, true)
-  assert.match(home.data.announcement.partner.title, /HiNKU/)
-  assert.equal(home.data.announcement.parts.length, 0)
-  home.closeAnnouncement()
-  const reopened = page('home')
-  reopened.announcementReader = createAnnouncementReader(global.wx)
-  await reopened.loadHome()
-  assert.equal(reopened.data.announcementOpen, false)
-  reopened.openAnnouncement()
-  assert.equal(reopened.data.announcementOpen, true)
-})
-
-test('non-home entry can show the partnership notice offline without switching away from the page', async t => {
+test('non-home entry shows the popup announcement as plain text, falls back to the cache offline, and remembers a cancel', async t => {
   const old = { wx: global.wx, App: global.App, pages: global.getCurrentPages }
   t.after(() => { global.wx = old.wx; global.App = old.App; global.getCurrentPages = old.pages })
   global.App = () => {}
   const { createApp } = require('../miniprogram/app')
-  const stored = new Map()
-  let modal, switched = false
+  const storage = memoryStorage()
+  let modal = null, switched = false, response = null
   global.getCurrentPages = () => [{ route: 'pages/course-resources/index' }]
-  global.wx = {
-    getStorageSync: key => stored.get(key), setStorageSync: (key, value) => stored.set(key, value),
-    showModal: options => { modal = options }, switchTab: () => { switched = true }
-  }
-  const app = createApp({ getHome: async () => { throw Error('offline') } })
+  global.wx = { ...storage, showModal: options => { modal = options }, switchTab: () => { switched = true } }
+  const app = createApp({ getMpAnnouncements: async () => { if (!response) throw Error('offline'); return response } })
   await app.onShow()
-  assert.match(modal.content, /课表、班车、校园卡余额、电费/)
-  assert.equal(switched, false)
+  assert.equal(modal, null, '离线又没有缓存时不弹')
+  storage.store.set(CACHE_KEY, { savedAt: Date.now(), payload: payload([{ ...NOTICE, id: 'a-cache001', content: '缓存里的公告' }]) })
+  await app.onShow()
+  assert.equal(modal.content, '内测公告 第一版\n缓存里的公告', '离线时用缓存')
   modal.success({ cancel: true }); modal.complete()
   modal = null
   await app.onShow()
-  assert.equal(modal, null)
+  assert.equal(modal, null, '取消后同一条不再弹')
+  assert.equal(switched, false)
+  response = payload([{ ...NOTICE, id: 'a-notice02', content: '## 标题\n![图](https://example.com/a.png)\n正文 [链接](https://nkustudy.top/)' }])
+  await app.onShow()
+  assert.equal(modal.content, '内测公告 第一版\n标题\n正文 链接', '弹窗只留文字')
+  assert.equal(switched, false)
 })
 
 test('native submission preserves bounded drafts on rejection and never assumes malformed responses succeeded', async t => {
@@ -213,25 +291,24 @@ test('beta card preserves supplied QR bytes and NKUCS route ignores arbitrary in
   assert.equal(target.data.failed, false)
 })
 
-test('warm resume on another page announces a new notice without discarding that page', async t => {
+test('warm resume on another page announces a new popup announcement without discarding that page', async t => {
   const old = { wx: global.wx, App: global.App, pages: global.getCurrentPages }
   t.after(() => { global.wx = old.wx; global.App = old.App; global.getCurrentPages = old.pages })
   global.App = () => {}
   const { createApp } = require('../miniprogram/app')
-  const storage = new Map()
   let route = 'pages/submit-resource/index', modal, calls = 0, switched = ''
   global.getCurrentPages = () => [{ route }]
-  global.wx = { getStorageSync: k => storage.get(k), setStorageSync: (k, v) => storage.set(k, v), showModal: options => { modal = options }, switchTab: options => { switched = options.url } }
-  let content = '更新一'
-  const app = createApp({ getHome: async () => { calls++; return { announcement: content } } })
+  global.wx = { ...memoryStorage(), showModal: options => { modal = options }, switchTab: options => { switched = options.url } }
+  let current = payload([NOTICE])
+  const app = createApp({ getMpAnnouncements: async () => { calls++; return current } })
   await app.onShow()
-  assert.equal(modal.content, announcementText(homeAnnouncementView('更新一')))
+  assert.equal(modal.content, announcementText(homeAnnouncementView(payload([NOTICE]))))
   assert.equal(switched, '')
   modal.success({ cancel: true }); modal.complete()
   modal = null
   await app.onShow()
   assert.equal(modal, null)
-  content = '更新二'
+  current = payload([{ ...NOTICE, id: 'a-notice02' }])
   await app.onShow()
   modal.success({ confirm: true }); modal.complete()
   assert.equal(switched, '/pages/home/index')
@@ -240,10 +317,10 @@ test('warm resume on another page announces a new notice without discarding that
   assert.equal(calls, 3)
 })
 
-test('announcement restored after another revision is new, and failed writes suppress repeats in-session', () => {
+test('another popup announcement is new again, and failed writes only suppress within the session', () => {
   let seen
   const reader = createAnnouncementReader({ getStorageSync: () => seen, setStorageSync: (_, value) => { seen = value } })
-  const a = announcementView('公告A'), b = announcementView('公告B')
+  const a = homeAnnouncementView(payload([NOTICE])), b = homeAnnouncementView(payload([{ ...NOTICE, id: 'a-notice02' }]))
   reader.dismiss(a)
   reader.dismiss(b)
   assert.equal(reader.isUnread(a), true)
@@ -263,7 +340,7 @@ test('cold deep-link launch waits for a mounted page; hiding cancels presentatio
   global.wx = { getStorageSync: () => '', showModal: () => { modalCount++ } }
   t.mock.method(global, 'setTimeout', fn => { queued = fn; return 123 })
   const cleared = t.mock.method(global, 'clearTimeout', () => {})
-  const app = createApp({ getHome: async () => ({ announcement: '分享入口公告' }) })
+  const app = createApp({ getMpAnnouncements: async () => payload([{ ...NOTICE, title: '分享入口公告' }]) })
   await app.onShow({ path: 'pages/course-overview/index' })
   assert.equal(modalCount, 0)
   assert.equal(typeof queued, 'function')
@@ -288,13 +365,13 @@ test('late responses from an old foreground visit never announce stale content',
   global.getCurrentPages = () => [{ route: 'pages/profile/index' }]
   const displayed = [], resolves = []
   global.wx = { getStorageSync: () => '', showModal: options => displayed.push(options.content) }
-  const app = createApp({ getHome: () => new Promise(resolve => resolves.push(resolve)) })
+  const app = createApp({ getMpAnnouncements: () => new Promise(resolve => resolves.push(resolve)) })
   const first = app.onShow()
   app.onHide()
   const second = app.onShow()
-  resolves[1]({ announcement: '新公告' }); await second
-  resolves[0]({ announcement: '旧公告' }); await first
-  assert.deepEqual(displayed, [announcementText(homeAnnouncementView('新公告'))])
+  resolves[1](payload([{ ...NOTICE, id: 'a-new00001', title: '新公告', content: '' }])); await second
+  resolves[0](payload([{ ...NOTICE, id: 'a-old00001', title: '旧公告', content: '' }])); await first
+  assert.deepEqual(displayed, ['新公告'])
 })
 
 test('submission freezes edited fields in-flight and does not leave when saving draft fails', t => {

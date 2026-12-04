@@ -5,9 +5,12 @@ const path = require('node:path')
 
 const navigation = require('../miniprogram/utils/navigation')
 const learningProfile = require('../miniprogram/utils/learning-profile')
-const { createGuideAssistantController } = require('../miniprogram/features/guide-assistant/controller')
+const { createGuideAssistantController } = require('../miniprogram/packages/guide-assistant/features/guide-assistant/controller')
 
 const projectRoot = path.resolve(__dirname, '..')
+// 指南针 AI 已拆到分包 packages/guide-assistant：页面和领域模块都在分包目录里，不进主包。
+const ASSISTANT_PAGE = 'miniprogram/packages/guide-assistant/pages/guide-assistant/index'
+const ASSISTANT_ROUTE = '/packages/guide-assistant/pages/guide-assistant/index'
 
 function capturePage(relativePath) {
   const modulePath = require.resolve(path.join(projectRoot, relativePath))
@@ -69,17 +72,19 @@ function installWx(t, implementation = {}) {
   })
 }
 
-const assistantDefinition = capturePage('miniprogram/pages/guide-assistant/index.js')
+const assistantDefinition = capturePage(ASSISTANT_PAGE + '.js')
 const guidesDefinition = capturePage('miniprogram/pages/guides/index.js')
 
 test('AI page is registered with accessible controls and recoverable history', () => {
   const app = JSON.parse(fs.readFileSync(path.join(projectRoot, 'miniprogram/app.json'), 'utf8'))
-  const config = JSON.parse(fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.json'), 'utf8'))
-  const template = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxml'), 'utf8')
-  const styles = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxss'), 'utf8')
-  const source = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.js'), 'utf8')
+  const config = JSON.parse(fs.readFileSync(path.join(projectRoot, ASSISTANT_PAGE + '.json'), 'utf8'))
+  const template = fs.readFileSync(path.join(projectRoot, ASSISTANT_PAGE + '.wxml'), 'utf8')
+  const styles = fs.readFileSync(path.join(projectRoot, ASSISTANT_PAGE + '.wxss'), 'utf8')
+  const source = fs.readFileSync(path.join(projectRoot, ASSISTANT_PAGE + '.js'), 'utf8')
 
-  assert.equal(app.pages.includes('pages/guide-assistant/index'), true)
+  const assistantPackage = (app.subPackages || []).find(item => item.root === 'packages/guide-assistant')
+  assert.deepEqual(assistantPackage && assistantPackage.pages, ['pages/guide-assistant/index'])
+  assert.equal(app.pages.includes('pages/guide-assistant/index'), true, '旧路径保留为转发页')
   assert.equal(config.navigationStyle, 'custom')
   assert.match(template, /学习和生活指南针/)
   assert.match(template, /对话记录/)
@@ -594,13 +599,13 @@ test('manual retry only leaves the offline state after a confirmed connection', 
   assert.deepEqual(toasts.map(item => item.title), ['网络已恢复，请再次发送'])
 })
 
-test('guide AI entry opens the registered route without sending a question', t => {
+test('guide AI entry opens the subpackage route directly without sending a question', t => {
   const routes = []
   installWx(t, { navigateTo(options) { routes.push(options.url) } })
   const page = createPage(guidesDefinition)
   page.openAssistant()
   navigation.openGuideAssistant('成绩复核 & 学院')
-  assert.deepEqual(routes, ['/pages/guide-assistant/index', '/pages/guide-assistant/index?question=' + encodeURIComponent('成绩复核 & 学院')])
+  assert.deepEqual(routes, [ASSISTANT_ROUTE, ASSISTANT_ROUTE + '?question=' + encodeURIComponent('成绩复核 & 学院')])
 })
 
 test('network-error preview renders the approved state even while the developer machine is online', async t => {
@@ -622,17 +627,16 @@ test('network-error preview renders the approved state even while the developer 
   assert.equal(page.data.networkHint, '请检查网络或重试')
 })
 
-test('release includes AI folders and catalog search passes only a draft', t => {
+test('release includes the AI subpackage and catalog search passes only a draft', t => {
   const config = JSON.parse(fs.readFileSync(path.join(projectRoot, 'project.config.json'), 'utf8'))
   const ignores = config.packOptions.ignore.filter(item => item.type === 'folder').map(item => item.value)
-  assert.equal(ignores.includes('pages/guide-assistant'), false)
-  assert.equal(ignores.includes('features/guide-assistant'), false)
+  assert.equal(ignores.some(folder => folder === 'packages' || folder.startsWith('packages/')), false)
   const { createCatalogPage } = require('../miniprogram/features/learning-compass/catalog-page')
   const routes = []
   installWx(t, { navigateTo(options) { routes.push(options.url) } })
   const page = createPage(createCatalogPage('search'), { query: '复学' })
   page.openAssistant()
-  assert.deepEqual(routes, ['/pages/guide-assistant/index?question=' + encodeURIComponent('复学')])
+  assert.deepEqual(routes, [ASSISTANT_ROUTE + '?question=' + encodeURIComponent('复学')])
   for (const relative of ['pages/guides/index.wxml', 'features/learning-compass/catalog.wxml']) {
     const markup = fs.readFileSync(path.join(projectRoot, 'miniprogram', relative), 'utf8')
     assert.match(markup, /bindtap="openAssistant"/)
@@ -769,7 +773,7 @@ test('a failed follow-up keeps every previously completed message visible', t =>
 })
 
 test('AI response blocks are rebuilt for answers, refusals, restored history and every reset path', async t => {
-  const runtime = require('../miniprogram/features/guide-assistant/runtime')
+  const runtime = require('../miniprogram/packages/guide-assistant/features/guide-assistant/runtime')
   const originalFactory = runtime.createController
   runtime.createController = () => createGuideAssistantController({ api: { async askGuideAssistant() { return responses.shift() } } })
   t.after(() => { runtime.createController = originalFactory })
@@ -816,7 +820,7 @@ test('AI response blocks are rebuilt for answers, refusals, restored history and
   page.deleteHistoryByQuestion(conversationKey)
   assert.deepEqual(page.data.responseBlocks, [])
 
-  const template = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxml'), 'utf8')
+  const template = fs.readFileSync(path.join(projectRoot, ASSISTANT_PAGE + '.wxml'), 'utf8')
   assert.match(template, /wx:for="\{\{responseBlocks\}\}"/)
   assert.doesNotMatch(template, />\{\{responseAnswer\}\}</)
 })

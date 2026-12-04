@@ -94,3 +94,31 @@ test('normalizes nbsp entities and never turns unsafe links or HTML into rich co
   assert.match(unsafe, /&lt;img src=x onerror=alert\(1\)&gt;/)
   assert.equal(unsafe.includes('<img'), false)
 })
+
+test('renders images that stand alone on a line, only over https, and drops every other image syntax', () => {
+  const blocks = parseMarkdown([
+    '正文',
+    '![合作主视觉](https://resources.nkustudy.top/content/mp-announcements/a.png)',
+    '![图一](https://example.com/1.png) ![图二](https://example.com/2.png)',
+    '![内嵌](data:image/png;base64,iVBORw0KGgo=)',
+    '![明文](http://example.com/a.png)',
+    '行内 ![说明](https://example.com/inline.png) 图片不渲染',
+    '![带空格](https://example.com/a b.png)'
+  ].join('\n'))
+  assert.equal(blocks[0].type, 'paragraph')
+  assert.deepEqual(blocks[1], { id: 'block-1', type: 'image', src: 'https://resources.nkustudy.top/content/mp-announcements/a.png', alt: '合作主视觉' })
+  assert.deepEqual(blocks.slice(2, 4).map(block => [block.type, block.src]), [
+    ['image', 'https://example.com/1.png'], ['image', 'https://example.com/2.png']
+  ], '一行连写多张图片各成一块')
+  // data: 与 http 图片整块丢弃：不渲染，也不把地址当文字显示。
+  assert.equal(blocks.length, 6)
+  assert.equal(blocks.some(block => block.type === 'image' && !block.src.startsWith('https://')), false)
+  assert.equal(blocks[4].runs.map(run => run.html).join(''), '行内  图片不渲染', '行内图片不渲染，也不留下 ! 或链接')
+  assert.equal(blocks[4].runs.some(run => run.kind === 'link'), false)
+  assert.equal(blocks[5].runs.map(run => run.html).join(''), '![带空格](https://example.com/a b.png)', '地址带空格的不是图片语法，按普通文字原样显示')
+  // 列表和表格里的图片语法同样不渲染，其余文字照常。
+  const mixed = parseMarkdown('- ![图](https://example.com/a.png) 条目\n| ![图](https://example.com/a.png) | 说明 |\n| --- | --- |\n|单元格|内容|')
+  assert.equal(mixed[0].runs.map(run => run.html).join(''), ' 条目')
+  assert.equal(mixed[1].type, 'table')
+  assert.deepEqual(mixed[1].headers.map(cell => cell.runs.map(run => run.html).join('')), ['', '说明'])
+})

@@ -2,7 +2,7 @@
 
 ## NKUStudy × HiNKU 公告联合主视觉（2026-10-08）
 
-用户提供 NKU STUDY 徽章与 HiNKU 标识，内置 image_gen 以二者为品牌输入合成一张纸感联合图。原图保留为 `design/nkustudy-hinku-cooperation-source.png`；交付 `miniprogram/assets/home/nkustudy-hinku-cooperation.jpg`，仅等比例缩小到 1100px 宽并编码 JPEG，公告使用 `widthFix` 完整显示。原始品牌图为设计参考，图片内徽章与标识为生成合成版本。
+用户提供 NKU STUDY 徽章与 HiNKU 标识，内置 image_gen 以二者为品牌输入合成一张纸感联合图。原图保留为 `design/nkustudy-hinku-cooperation-source.png`；交付 `miniprogram/assets/home/nkustudy-hinku-cooperation.jpg`，仅等比例缩小到 1100px 宽并编码 JPEG，公告使用 `widthFix` 完整显示。原始品牌图为设计参考，图片内徽章与标识为生成合成版本。（2026-12-04 更新：小程序公告改为读取网站后台配置，这张 JPEG 已不在仓库；同一份原字节在对象存储 `content/mp-announcements/20261204-717fdb342b75.jpg`。原图 `design/nkustudy-hinku-cooperation-source.png` 保留。）
 
 完整提示词：
 
@@ -12,7 +12,7 @@ Use case: compositing / brand partnership announcement. Create ONE horizontal 2.
 
 ## hinku（2026-10-08，统一风格）
 
-内置 image_gen 生成第四张；前三张作为风格/构图参考，用户提供的 HiNKU 界面和标识作为支持素材。生成原图保留为 `design/hinku-banner-source.png`，仅缩小到 1200×400 并编码 JPEG（88% 质量），交付 `miniprogram/assets/home/hinku-banner.jpg`（57488 字节）。概念插画内的界面并非功能页面，用户原始图片原字节另存 `hinku-logo.png` 和 `hinku-preview.png` 并用于合作公告。第四张沿用前三张的 WXML 文案和布局。
+内置 image_gen 生成第四张；前三张作为风格/构图参考，用户提供的 HiNKU 界面和标识作为支持素材。生成原图保留为 `design/hinku-banner-source.png`，仅缩小到 1200×400 并编码 JPEG（88% 质量），交付 `miniprogram/assets/home/hinku-banner.jpg`（57488 字节）。概念插画内的界面并非功能页面，用户原始图片原字节另存 `hinku-logo.png` 和 `hinku-preview.png` 并用于合作公告。（2026-12-04 更新：这两张原图已按负责人授权从仓库删除，需要时从删除之前的 Git 历史取回。）第四张沿用前三张的 WXML 文案和布局。
 
 完整提示词：
 

@@ -49,7 +49,7 @@ function createPage(definition, data = {}) {
 
 const profileDefinition = capturePage('miniprogram/pages/profile/index.js')
 const guidesDefinition = capturePage('miniprogram/pages/guides/index.js')
-const assistantDefinition = capturePage('miniprogram/pages/guide-assistant/index.js')
+const assistantDefinition = capturePage('miniprogram/packages/guide-assistant/pages/guide-assistant/index.js')
 
 test('learning profile normalizes only admission year and major and formats every partial state', () => {
   const now = new Date('2026-08-25T00:00:00.000Z')
@@ -254,8 +254,8 @@ test('refreshing learning information never rewrites assistant history or adds n
   assert.equal(networkCalls, 0)
 
   const helperSource = fs.readFileSync(path.join(projectRoot, 'miniprogram/utils/learning-profile.js'), 'utf8')
-  const assistantSource = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.js'), 'utf8')
-  const assistantTemplate = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxml'), 'utf8')
+  const assistantSource = fs.readFileSync(path.join(projectRoot, 'miniprogram/packages/guide-assistant/pages/guide-assistant/index.js'), 'utf8')
+  const assistantTemplate = fs.readFileSync(path.join(projectRoot, 'miniprogram/packages/guide-assistant/pages/guide-assistant/index.wxml'), 'utf8')
   assert.doesNotMatch(helperSource, /wx\.request|public-api|auth_token|openid/i)
   assert.doesNotMatch(assistantSource, /guide-assistant\/answers|wx\.request/)
   assert.doesNotMatch(assistantTemplate, /2025级 · 专业未设置/)
