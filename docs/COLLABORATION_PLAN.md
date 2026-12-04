@@ -16,7 +16,7 @@
 >
 > 列表任务补充基准：2026-10-12（资料库/课评调整及统一浅粉紫底色已纳入本次 Git 交付，原 99 项专项证据保留，本次全量与 CI 均通过。底部原图标及写评价按钮保留；浏览量与评价标签只预留真实数据条件展示，不将 Git/CI 交付等同于本轮原生模拟器、真机或微信上传验收。）
 >
-> 下载链接补充基准：2026-12-04（课程资料下载改为先经 `/resources/download-url` 换取 10 分钟有效的临时链接；已随公告与分包改动一起提交到本地分支 `feat/mp-announcements-subpackages`（未推送），当前全量 407 项本地测试通过；开发者工具、真机、体验版与生产均未验证，网站侧的下载限制尚未生效。详见下方 2026-12-04 专节。）
+> 下载链接补充基准：2026-12-04（课程资料下载改为先经 `/resources/download-url` 换取 10 分钟有效的临时链接；已随公告与分包改动一起提交到本地分支 `feat/mp-announcements-subpackages`（未推送），当前全量 407 项本地测试通过；主站已于当晚上线该接口（关闭模式，不拦截），小程序侧对主站的适配已用已提交的代码在电脑上核对通过；开发者工具、真机、体验版仍未验证，网站侧的下载限制尚未生效。详见下方 2026-12-04 专节。）
 >
 > 包体补充基准：2026-12-04（已把校园地图、指南针 AI 问答拆成两个分包，主包源码由 2282KB 降到 1708KB，此前另删除无引用图片约 430KB；真机调试的 4M 上限只在本机私有配置里。已提交到本地分支 `feat/mp-announcements-subpackages`（未推送），本地 407 项测试通过；开发者工具包体口径、真机分包加载与上传仍未验证。网站侧 Worker 已挂到 `resources.nkustudy.top`，当前为观测模式。详见下方 2026-12-04 分包专节。）
 >
@@ -32,6 +32,13 @@
 
 ## 零、当前交接快照与同步机制
 
+### 2026-12-04 主站上线下载链接接口（关闭模式），可以真机测试了
+
+- 主站 `nkustudy.top` 于 2026-12-04 23:33（北京时间）上线 `GET /api/v1/resources/download-url` 与 `GET /api/v1/network/access`，模式为关闭：`download-url` 返回列表里的公开直链并带 `unrestricted: true`，谁都不拦截。网站侧没有配置签名，Worker 仍是观测模式。
+- 契约核对（本机，用本分支已提交的 `services/public-api.js` 直接请求主站）：`getDownloadUrl` 得到 `{url: 公开直链, expires_in_seconds: 0, unrestricted: true, available: true}`；路径不属于该课程时抛出 `404 RESOURCE_NOT_FOUND`。主站切换前后 20 个既有接口与页面逐字节相同（网站侧的发布记录、备份位置与回滚方法在它仓库 `docs/DEPLOYMENT.md` 的 2026-12-04 一节）。
+- 最省事的真机验收（负责人）：开发者工具切到分支 `feat/mp-announcements-subpackages` →「真机调试」→ 资料库进入任一课程 → 点一份资料的「下载并打开」。预期：直接下载并打开；调试器 Network 里先出现 `/api/v1/resources/download-url`（200，`unrestricted: true`），再出现对 `resources.nkustudy.top` 的下载。首页此时不弹公告（主站还没有 `mp/announcements` 接口，是已知的发布顺序问题，不是故障）。
+- 仍未验证：开发者工具编译、真机分包加载与下载、体验版、上传；限制生效后的 403 分支只能等主站开启限制后再测。
+
 ### 2026-12-04 提交：公告、分包、下载链接与图片清理（本地分支，未推送）
 
 - 负责人授权提交（“均提交”）。`main` 受保护，本次改动提交到新建的本地分支 `feat/mp-announcements-subpackages`（自 `main` 8e2608b 切出），没有推送、没有上传体验版。下方各节里的“工作区改动、未提交”“没有创建分支、暂存、提交”是当时的记录，自本节起以本节为准。
@@ -39,7 +46,7 @@
 - 图片上传（负责人授权“你上传即可”）：HiNKU 公告的两张图按原字节上传到对象存储 `content/mp-announcements/`，命名与请求头和后台「插入图片」一致（`image/jpeg`、`Cache-Control: public, max-age=604800`）。合作主视觉 `https://resources.nkustudy.top/content/mp-announcements/20261204-717fdb342b75.jpg`（101,271 字节，SHA-256 `f0656032…941781`）；内测群二维码 `https://resources.nkustudy.top/content/mp-announcements/20261204-fd8583843205.jpg`（220,323 字节，SHA-256 `7b58f700…4f2c2`）。服务器上经对象存储接口与公开网址各校验一次，本机再下载比对，三处都与仓库里的原文件逐字节相同。
 - 图片删除（负责人授权“传完了删了吧”，在上传校验通过之后）：逐个删除 `miniprogram/assets/home/nkustudy-hinku-cooperation.jpg`、`hinku-preview.png`、`hinku-logo.png`。删除前再次检索，三者只剩文档里的历史记载；`beta-group.jpg` 仍被首页轮播和内测群页使用，保留。需要原图时从本次提交之前的 Git 历史取回。
 - PASS：`npm test` 退出码 0（40/132/113/50/72，共 407/407）；`node scripts/check-miniprogram.js` 输出「主包 30 个页面，2 个分包共 4 个页面，5 个 Tab」；`python scripts/check-wxml.py` 43 文件 0 错误。
-- 网站侧对应提交：网站仓库分支 `staging/ui-seo` 的 `f432490`（小程序公告后台与公开接口），尚未部署。
+- 网站侧对应提交：网站仓库分支 `staging/ui-seo` 的 `f432490`（小程序公告后台与公开接口），已部署到预览环境并做了接口级自检（13 项通过：保存带两张图的公告、公开接口读取、用本分支的客户端代码渲染出图片块、草稿不外露、base64 与过期 revision 被拒、恢复原状）；主站还没有这个接口。HiNKU 公告条目本身还没有创建，等负责人在预览后台新建。
 - BLOCKED（未验证，与下方各节相同）：微信开发者工具编译、真机、体验版、上传；`scripts/verify-pages.js`、`devtools:*`、`scripts/release-preflight.js`、`scripts/audit-download-links.mjs` 均未运行。
 
 ### 2026-12-04 课程资料下载改为先换取临时链接（工作区改动，未提交）
