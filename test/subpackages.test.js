@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 
-// 校园地图和指南针 AI 拆成了分包：这里守住注册方式、预下载规则，以及旧路径转发页的行为。
+// 校园地图、指南针 AI 和指南详情拆成了分包：这里守住注册方式、预下载规则，以及旧路径转发页的行为。
 const projectRoot = path.resolve(__dirname, '..')
 const miniRoot = path.join(projectRoot, 'miniprogram')
 const read = name => fs.readFileSync(path.join(miniRoot, name), 'utf8')
@@ -45,9 +45,10 @@ function loadPage(route) {
   }
 }
 
-test('map and guide assistant pages are registered in two subpackages; their old paths stay as main-package pages', () => {
-  assert.deepEqual(packages.map(item => item.root), ['packages/campus-map', 'packages/guide-assistant'])
+test('map, guide assistant and guide detail pages are registered in three subpackages; their old paths stay as main-package pages', () => {
+  assert.deepEqual(packages.map(item => item.root), ['pages/guide-detail', 'packages/campus-map', 'packages/guide-assistant'])
   assert.deepEqual(subPages, [
+    'pages/guide-detail/index',
     'packages/campus-map/pages/campus-map-select/index',
     'packages/campus-map/pages/campus-map/index',
     'packages/campus-map/pages/campus-map-3d/index',
@@ -62,6 +63,31 @@ test('map and guide assistant pages are registered in two subpackages; their old
   for (const item of app.tabBar.list) assert.ok(app.pages.includes(item.pagePath), 'Tab 页面必须在主包')
 })
 
+// JSON.parse 遇到重复的键只保留最后一个：合并分支时 app.json 里出现过两个 subPackages，指南详情页因此没有注册。
+test('app.json declares every top-level key once', () => {
+  const keys = [...read('app.json').matchAll(/^ {2}"([^"]+)"\s*:/gm)].map(match => match[1])
+  assert.ok(keys.includes('subPackages') && keys.includes('pages'))
+  assert.deepEqual(keys.filter((key, index) => keys.indexOf(key) !== index), [])
+})
+
+test('every route that navigation.js opens is a registered page', t => {
+  const urls = []
+  installWx(t, { navigateTo: options => urls.push(options.url) })
+  const navigation = require('../miniprogram/utils/navigation')
+  navigation.openCourse('course')
+  navigation.openSearch('query')
+  navigation.openCourseResources('course')
+  navigation.openGuide('guide')
+  navigation.openGuideCategory('category')
+  navigation.openGuideSearch('query')
+  navigation.openGuideDocuments()
+  navigation.openGuideAssistant('question')
+  navigation.openCampusMap()
+  const registered = [...app.pages, ...subPages]
+  assert.equal(urls.length, 9)
+  for (const url of urls) assert.ok(registered.includes(url.split('?')[0].slice(1)), `${url} 必须是注册过的页面`)
+})
+
 test('the preload rule only names registered main pages, existing packages and a known network', () => {
   const rules = Object.entries(app.preloadRule || {})
   assert.ok(rules.length > 0, '两个入口都在指南 Tab 上，应该配置预下载')
@@ -71,7 +97,7 @@ test('the preload rule only names registered main pages, existing packages and a
     assert.ok(rule.packages.length > 0, page)
     for (const root of rule.packages) assert.ok(packages.some(item => item.root === root), `${page} -> ${root}`)
   }
-  assert.deepEqual(app.preloadRule['pages/guides/index'].packages, ['packages/guide-assistant', 'packages/campus-map'])
+  assert.deepEqual(app.preloadRule['pages/guides/index'].packages, ['packages/guide-assistant', 'packages/campus-map', 'pages/guide-detail'])
 })
 
 test('old share paths redirect into the subpackage and carry every parameter over', t => {
