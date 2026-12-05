@@ -598,4 +598,4 @@ AI 可以阅读知识库中已有文件的年份、年级、专业和版本差�
 - 全量整理不以39篇为目标，而是按学生任务合并为适量指南，用39项覆盖矩阵保证没有遗漏。
 - 现有5篇本地published保持不变；新内容一次性生成为`review`，不逐篇停顿，最终由产品负责人批量批准全部、批准部分或提出修改。
 - `SRC-005`29份转专业Markdown在本批建立单独结构化矩阵；不合并学院规则，不在内容任务中修改现有解析器或创建新子来源ID。
-- 执行提示词为[`LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md`](./LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md)。
+- 执行提示词为`LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md`。（2026-12-06 更正：该文件从未提交进仓库；现行的各阶段提示词见 [docs/README.md](./README.md)。）

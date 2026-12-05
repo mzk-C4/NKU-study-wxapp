@@ -160,10 +160,12 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 微信登录本身使用 `wx.login()` 获取一次性 code，再提交 `{ "code": "..." }` 到 `/auth/wechat`，不把手机号授权当作登录。当前客户端另有手机号验证入口，公开后端源码也对评价发布设置了手机号验证检查，原“个人主体不使用手机号授权”的描述已过时；是否可用需结合当前主体配置和真机核验。服务器登录返回：
 
 ```json
-{ "token": "...", "expires_in": 2592000, "user": { "id": 1, "nickname": "", "avatar_url": "" } }
+{ "token": "...", "expires_in": 2592000, "user": { "id": 1, "nickname": "", "avatar_url": "", "has_web_password": false, "phone_verified": false } }
 ```
 
 Token 仅保存于微信本地存储，受保护请求使用 `Authorization: Bearer <token>`；过期或收到 401 时立即清除。openid 与 AppSecret 不进入响应、日志或客户端仓库。昵称最多 32 字符，头像只接受公开 HTTPS 地址。
+
+2026-12-06 客户端补充：用户信息里的 `phone_verified`（布尔值）由 `services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 保留。「我的」页据此显示“已验证”，网页登录确认页（`POST /auth/web-login/confirm`）据此提示先验证手机号。客户端只保留这一个布尔值，不保存手机号；验证状态以 `GET /me` 的最新结果为准。
 
 `GET /me/favorites` 与 `GET /me/reviews` 使用 `page/page_size`，`page_size` 不超过 100。收藏正文为 `{ "course_id": "immutable-course-uuid" }`。当前小程序提交评价必须携带 Token，可在“我的评价”查看审核状态。公开作者展示方式仍由后端公开 DTO 决定，不得公开手机号、学号、OpenID 或 Token。
 
