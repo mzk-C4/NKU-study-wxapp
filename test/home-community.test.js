@@ -154,6 +154,35 @@ test('home refresh opens only an unread popup announcement and keeps the last co
   assert.equal(home.data.announcementOpen, true)
 })
 
+test('home data arriving after the announcements keeps them: /home no longer carries the announcement', async t => {
+  // /home 的 announcement 是网站首页公告栏的一段文字（docs/API.md：2026-12-04 起小程序不再读取）。
+  // 以前首页数据返回时会把它也交给 updateAnnouncement，解析出来是空值；它比公告接口晚返回时，公告和弹窗就一起消失。
+  const original = global.wx
+  global.wx = memoryStorage()
+  t.after(() => { global.wx = original })
+  const home = page('home')
+  home.announcementReader = createAnnouncementReader(global.wx)
+  let resolveAnnouncements
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: () => new Promise(r => { resolveAnnouncements = r }) }, global.wx)
+  t.mock.method(publicApi, 'getHome', async () => ({ announcement: '网站首页公告栏的一段文字，不是小程序公告', latest_updates: [], community_support: null }))
+  const announcements = home.loadAnnouncements()
+  resolveAnnouncements(payload([NOTICE]))
+  await announcements
+  assert.equal(home.data.announcement.preview, '内测公告 第一版')
+  assert.equal(home.data.announcementOpen, true)
+  await home.loadHome()
+  assert.equal(home.data.loading, false)
+  assert.equal(home.data.home.announcement, '网站首页公告栏的一段文字，不是小程序公告', '首页数据照常保存')
+  assert.equal(home.data.announcement.preview, '内测公告 第一版', '/home 返回后小程序公告还在')
+  assert.equal(home.data.announcement.count, 1)
+  assert.equal(home.data.announcementOpen, true, '没看过的弹出公告不会被收起')
+  // 反过来的先后次序（首页数据先到、公告后到）也照常显示公告。
+  await home.loadHome()
+  home.announcementLoader = createAnnouncementLoader({ getMpAnnouncements: async () => payload([NOTICE]) }, global.wx)
+  await home.loadAnnouncements()
+  assert.equal(home.data.announcement.preview, '内测公告 第一版')
+})
+
 test('first launch with no network and no cache shows no announcement and leaves no error behind', async t => {
   const original = global.wx
   global.wx = memoryStorage()
