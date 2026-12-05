@@ -4,6 +4,9 @@ const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024
 const communitySupport = require('../features/community-support/index')
 const auth = require('./auth-session')
 let downloading = false
+// 校园网限制的弹窗：标题与正文都取网站后台的配置（见 campusNotice），这里是网站没有给出标题时的兜底。
+const DEFAULT_CAMPUS_TITLE = '仅校园网可以下载'
+const NETWORK_PAGE = '/pages/network/index'
 
 function validDownloadUrl(value) {
   return typeof value === 'string' && !/[\s\\]/.test(value) && /^https:\/\/resources\.nkustudy\.top(?:\/|$)/i.test(value)
@@ -111,15 +114,38 @@ function showDownloadFailure(resource, options, detail) {
   })
 }
 
-/** 换取下载链接失败时需要单独说明的情况；其它情况走通用的「下载失败」对话框。 */
-function resolveFailureNotice(error) {
-  if (error?.statusCode === 403 && error?.code === 'CAMPUS_NETWORK_REQUIRED') {
-    return {
-      title: '仅校园网可以下载',
-      content: `${error.message}\n\n请连接校园网后重试；正在使用代理、VPN 或飞连的同学请先关闭。`,
-      showCancel: false
+function isCampusRequired(error) {
+  return error?.statusCode === 403 && error?.code === 'CAMPUS_NETWORK_REQUIRED'
+}
+
+/**
+ * 校园网限制的弹窗文字：标题与正文都取网站后台的配置（GET /api/v1/network/access，由页面通过 options.networkAccess 提供），
+ * 取不到时用 403 响应里的正文和默认标题。这里不再追加写死的说明：以后网站后台怎么写，小程序就怎么显示。
+ */
+async function campusNotice(error, options) {
+  let access = null
+  if (typeof options.networkAccess === 'function') {
+    try {
+      access = await options.networkAccess()
+    } catch (_) {
+      access = null
     }
   }
+  return {
+    title: access?.title || DEFAULT_CAMPUS_TITLE,
+    content: access?.message || error?.message || '没能获取下载链接。'
+  }
+}
+
+function openNetworkPage() {
+  wx.navigateTo({
+    url: NETWORK_PAGE,
+    fail() { wx.showToast({ title: '网络检测页打开失败，请重试', icon: 'none' }) }
+  })
+}
+
+/** 换取下载链接失败时需要单独说明的情况；其它情况走通用的「下载失败」对话框。 */
+function resolveFailureNotice(error) {
   if (error?.statusCode === 429) {
     return { title: '操作太频繁', content: `${error.message}\n\n请稍等片刻再重试。`, confirmText: '重试', cancelText: '取消' }
   }
@@ -209,6 +235,7 @@ function downloadResource(resource, options = {}) {
     error => {
       downloading = false
       wx.hideLoading()
+      if (isCampusRequired(error)) return showCampusNotice(error, options)
       const notice = resolveFailureNotice(error)
       if (notice) {
         wx.showModal({ ...notice, success(result) { if (result.confirm) downloadResource(resource, options) } })
@@ -218,6 +245,22 @@ function downloadResource(resource, options = {}) {
       return false
     }
   )
+}
+
+/**
+ * 不在校园网时的弹窗。网络没变时重试只会再弹一次，所以这里不重试：
+ * 「网络检测」进入检测页看当前出口与网站的限制说明，「取消」关闭。
+ */
+async function showCampusNotice(error, options) {
+  const notice = await campusNotice(error, options)
+  wx.showModal({
+    title: notice.title,
+    content: notice.content,
+    confirmText: '网络检测',
+    cancelText: '取消',
+    success(result) { if (result.confirm) openNetworkPage() }
+  })
+  return false
 }
 
 module.exports = { DOWNLOAD_ORIGIN, downloadResource, validDownloadUrl, showDownloadFailure, copyDownloadLink }

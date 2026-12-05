@@ -6,10 +6,16 @@ const { validDownloadUrl } = require('../miniprogram/utils/resource-download')
 
 function transportFixture() {
   const calls = []
+  // /network/access 依次返回：开启限制（带后台配置的标题与正文）、未开启限制。
+  const access = [
+    { campus: false, mode: 'enforced', ip: '203.0.113.9', title: '仅校园网可下', message: '请连接校园网后下载' },
+    { campus: true, mode: 'off', ip: '198.51.100.7' },
+  ]
   return {
     calls,
     async get(path, data, options) {
       calls.push({ method: 'GET', path, data, ...(options ? { options } : {}) })
+      if (path === '/network/access') return access.shift()
       if (path === '/home') return fixtures.home
       if (path === '/courses') return fixtures.courses
       if (path.endsWith('/resources')) return fixtures.resources
@@ -133,6 +139,14 @@ test('download URLs accept only the configured HTTPS resource origin', () => {
   assert.equal(validDownloadUrl('https://resources.nkustudy.top/resources/test.pdf'), true)
   assert.equal(validDownloadUrl('http://resources.nkustudy.top/resources/test.pdf'), false)
   assert.equal(validDownloadUrl('https://example.com/resources/test.pdf'), false)
+})
+
+test('the network check keeps the campus verdict, the mode and the website-configured notice', async () => {
+  const transport = transportFixture()
+  const api = createPublicApi(transport)
+  assert.deepEqual(await api.getNetworkAccess(), { ip: '203.0.113.9', campus: false, mode: 'enforced', title: '仅校园网可下', message: '请连接校园网后下载' })
+  assert.deepEqual(await api.getNetworkAccess(), { ip: '198.51.100.7', campus: true, mode: 'off', title: '', message: '' })
+  assert.deepEqual(transport.calls.map(call => call.path), ['/network/access', '/network/access'])
 })
 
 test('anonymous browsing has zero calls to unsupported or management endpoints', async () => {

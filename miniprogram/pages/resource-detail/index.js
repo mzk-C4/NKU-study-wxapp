@@ -48,6 +48,11 @@ registerThemedPage({
     return publicApi.getDownloadUrl(resource.course_id || this.data.courseId, resource.download_url)
   },
 
+  // 被拦截时弹窗的标题与正文取网站的配置（标题、提示文案都在网站后台改）。
+  networkAccess() {
+    return publicApi.getNetworkAccess()
+  },
+
   async copyLink() {
     const res = this.data.resource
     if (!res || !res.download_url) {
@@ -71,7 +76,8 @@ registerThemedPage({
     if (this.data.resource) {
       downloadResource(this.data.resource, {
         onReport: () => this.reportExpired(),
-        resolveDownloadUrl: resource => this.downloadLinkFor(resource)
+        resolveDownloadUrl: resource => this.downloadLinkFor(resource),
+        networkAccess: () => this.networkAccess()
       })
     }
   },

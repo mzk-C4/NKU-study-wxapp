@@ -1,0 +1,26 @@
+<page-meta page-style="{{themePageStyle}}" background-color="{{themeBackground}}" background-text-style="{{themeLoading}}"><navigation-bar front-color="{{themeFront}}" background-color="{{themeNavigation}}" /></page-meta>
+<view class="page">
+  <state-view loading="{{loading}}" error="{{error}}" bindretry="check"></state-view>
+
+  <view class="card" wx:if="{{!loading && result}}">
+    <view class="network-headline {{result.mode === 'enforced' && !result.campus ? 'network-headline--blocked' : 'network-headline--ok'}}">
+      <view class="network-headline-title">{{result.headline}}</view>
+      <view class="network-headline-sub">{{result.headlineSub}}</view>
+    </view>
+
+    <view class="network-row"><text class="network-label">出口 IP</text><text class="network-value" user-select="{{true}}">{{result.ip}}</text></view>
+    <view class="network-row"><text class="network-label">是否校园网</text><text class="network-value">{{result.campusLabel}}</text></view>
+    <view class="network-row"><text class="network-label">下载限制</text><text class="network-value">{{result.modeLabel}}</text></view>
+    <view class="network-row"><text class="network-label">检测时间</text><text class="network-value">{{result.checkedLabel}}</text></view>
+
+    <view class="network-notice" wx:if="{{result.message}}">
+      <view class="network-notice-title" wx:if="{{result.title}}">{{result.title}}</view>
+      <view class="network-notice-body">{{result.message}}</view>
+    </view>
+
+    <view class="network-actions">
+      <button class="button button--primary" hover-class="nk-pressed" disabled="{{loading}}" bindtap="check">重新检测</button>
+      <button class="button button--secondary" hover-class="nk-pressed" disabled="{{loading}}" bindtap="copyResult">复制结果</button>
+    </view>
+  </view>
+</view>

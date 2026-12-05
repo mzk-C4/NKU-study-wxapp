@@ -1,0 +1,16 @@
+.network-headline { border-radius: 18rpx; padding: 22rpx 24rpx; margin-bottom: 12rpx; }
+.network-headline--ok { background: var(--nk-green-soft, #E8F5EE); }
+.network-headline--blocked { background: var(--nk-red-soft, #FDECEA); }
+.network-headline-title { font-size: 34rpx; font-weight: 700; color: var(--nk-text, #2A232E); }
+.network-headline-sub { font-size: 25rpx; margin-top: 6rpx; color: var(--nk-muted, #4B4550); }
+
+.network-row { display: flex; justify-content: space-between; gap: 24rpx; padding: 18rpx 0; border-bottom: 1rpx solid var(--nk-line, #E8E2EC); font-size: 28rpx; }
+.network-label { color: var(--nk-muted, #6F6972); flex-shrink: 0; }
+.network-value { color: var(--nk-text, #2A232E); text-align: right; word-break: break-all; }
+
+.network-notice { margin-top: 22rpx; padding: 20rpx 24rpx; border-radius: 16rpx; background: var(--nk-soft, #EFE8F4); }
+.network-notice-title { font-size: 29rpx; font-weight: 700; color: var(--nk-text, #2A232E); }
+.network-notice-body { margin-top: 8rpx; font-size: 27rpx; line-height: 1.7; color: var(--nk-muted, #4B4550); }
+
+.network-actions { display: flex; gap: 18rpx; margin-top: 26rpx; }
+.network-actions .button { flex: 1; }

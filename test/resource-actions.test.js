@@ -245,22 +245,62 @@ test('a download asks for a fresh link first and downloads from that link, not f
   assert.equal(calls.documents[0].filePath, '/tmp/pdf')
 })
 
-test('off-campus answers explain the campus-network requirement and release the download lock', async t => {
+test('off-campus answers show the website-configured title and text, and the check button opens the network page instead of retrying', async t => {
   const calls = mockDownload(t)
+  const navigation = []
+  global.wx.navigateTo = options => { navigation.push(options.url) }
   let attempts = 0
-  const options = { resolveDownloadUrl: async () => { attempts += 1; throw campusRequired() } }
+  const options = {
+    resolveDownloadUrl: async () => { attempts += 1; throw campusRequired() },
+    networkAccess: async () => ({ ip: '203.0.113.9', campus: false, mode: 'enforced', title: '网站配置的标题', message: '网站配置的正文。' })
+  }
   assert.equal(await downloadResource(sample, options), false)
   assert.equal(calls.downloads.length, 0)
-  assert.equal(calls.hidden, 1)
+  assert.equal(calls.hidden, 1, 'the download lock is released')
   assert.equal(calls.modals.length, 1)
-  assert.equal(calls.modals[0].title, '仅校园网可以下载')
-  assert.match(calls.modals[0].content, /文件下载仅限校园网环境/)
-  assert.match(calls.modals[0].content, /连接校园网后重试/)
-  assert.equal(calls.modals[0].showCancel, false)
-  calls.modals[0].success({ confirm: true })
+  const modal = calls.modals[0]
+  assert.equal(modal.title, '网站配置的标题')
+  // 标题与正文原样取网站的配置，不再追加写死的说明。
+  assert.equal(modal.content, '网站配置的正文。')
+  assert.doesNotMatch(modal.content, /代理|VPN|飞连|重试/)
+  assert.equal(modal.confirmText, '网络检测')
+  assert.equal(modal.cancelText, '取消')
+  modal.success({ confirm: true })
   await tick()
-  assert.equal(attempts, 2, 'the lock was released, so the user can try again')
+  assert.deepEqual(navigation, ['/pages/network/index'])
+  assert.equal(attempts, 1, 'confirming does not ask for a link again')
+  assert.equal(calls.modals.length, 1, 'the dialog does not come back while the network is unchanged')
+
+  // 「取消」只关闭弹窗；用户再点一次下载才会再请求一次链接。
+  assert.equal(await downloadResource(sample, options), false)
+  calls.modals[1].success({ cancel: true })
+  await tick()
+  assert.equal(navigation.length, 1)
+  assert.equal(attempts, 2)
   assert.equal(calls.modals.length, 2)
+})
+
+test('without a configured title the dialog falls back to the default title and the response text', async t => {
+  const calls = mockDownload(t)
+  global.wx.navigateTo = () => {}
+  const blocked = { resolveDownloadUrl: async () => { throw campusRequired() } }
+  const cases = [
+    // 旧版网站的检测接口只返回正文。
+    [async () => ({ message: '只有正文' }), '只有正文'],
+    // 检测接口失败：用 403 响应里的文案。
+    [async () => { throw new Error('offline') }, '文件下载仅限校园网环境，请连接校园网后再试。'],
+    // 页面没有提供检测函数。
+    [undefined, '文件下载仅限校园网环境，请连接校园网后再试。']
+  ]
+  for (const [networkAccess, content] of cases) {
+    assert.equal(await downloadResource(sample, { ...blocked, networkAccess }), false)
+    const modal = calls.modals.at(-1)
+    assert.equal(modal.title, '仅校园网可以下载')
+    assert.equal(modal.content, content)
+    modal.success({ confirm: true })
+    await tick()
+  }
+  assert.equal(calls.downloads.length, 0)
 })
 
 test('other link failures use the retry dialog, and a retry fetches a new link', async t => {
@@ -316,6 +356,28 @@ test('copy actions prefer the temporary link and fall back to the public URL wit
   // 服务器给出的地址不在资源域名下：不采用，退回公开直链。
   assert.equal(await copyDownloadLink(sample, { resolveDownloadUrl: async () => ({ url: 'https://evil.example/a.pdf' }) }), true)
   assert.equal(calls.copied[2], sample.download_url)
+})
+
+// 放在下面那个“把换取函数交给下载工具”的用例之前：那个用例最后发起的下载不会结束，下载锁会一直占着。
+test('the resource detail page hands the network check to downloads, so a blocked download shows the website text', async t => {
+  const calls = mockDownload(t)
+  global.wx.navigateTo = () => {}
+  const publicApi = require('../miniprogram/services/public-api')
+  const originalLink = publicApi.getDownloadUrl
+  const originalAccess = publicApi.getNetworkAccess
+  const asked = []
+  publicApi.getDownloadUrl = async () => { throw campusRequired() }
+  publicApi.getNetworkAccess = async () => { asked.push(1); return { ip: '203.0.113.9', campus: false, mode: 'enforced', title: '网站标题', message: '网站正文' } }
+  t.after(() => { publicApi.getDownloadUrl = originalLink; publicApi.getNetworkAccess = originalAccess })
+  const page = loadResourcePage(t, 'resource-detail')
+  page.data.courseId = 'course-id'
+  page.data.resource = { ...sample, course_id: 'course-id' }
+  page.download()
+  for (let step = 0; step < 6; step += 1) await tick()
+  assert.deepEqual(asked, [1])
+  assert.equal(calls.modals.length, 1)
+  assert.equal(calls.modals[0].title, '网站标题')
+  assert.equal(calls.modals[0].content, '网站正文')
 })
 
 test('the resource detail page exchanges links through the adapter and hands the exchanger to downloads', async t => {
