@@ -25,18 +25,18 @@
         <button class="avatar-action" disabled="{{avatarSaving}}" bindtap="discardAvatar">{{avatarPreviewUrl ? '取消预览' : '放弃本次更换'}}</button>
       </view>
     </view>
-    <button wx:if="{{!isLoggedIn}}" class="login-button" loading="{{loading}}" disabled="{{loading}}" bindtap="login">微信登录</button>
+    <button wx:if="{{!isLoggedIn}}" class="login-button" hover-class="nk-pressed" hover-stay-time="70" loading="{{loading}}" disabled="{{loading}}" bindtap="login">微信登录</button>
     <view wx:else class="profile-actions">
-      <button class="hero-button" disabled="{{avatarSaving}}" bindtap="startEditProfile">编辑昵称</button>
-      <button class="hero-button hero-button--quiet" loading="{{loading}}" disabled="{{loading}}" bindtap="logout">退出登录</button>
+      <button class="hero-button" hover-class="nk-pressed" hover-stay-time="70" disabled="{{avatarSaving}}" bindtap="startEditProfile">编辑昵称</button>
+      <button class="hero-button hero-button--quiet" hover-class="nk-pressed" hover-stay-time="70" loading="{{loading}}" disabled="{{loading}}" bindtap="logout">退出登录</button>
     </view>
   </view>
 
   <view class="page profile-body">
     <view class="profile-stats">
-      <view><b>{{history.length}}</b><text>本机浏览</text></view>
-      <view><b>{{isLoggedIn ? favoriteTotal : '—'}}</b><text>收藏课程</text></view>
-      <view><b>{{isLoggedIn ? reviewTotal : '—'}}</b><text>我的评价</text></view>
+      <button class="profile-stat" hover-class="profile-stat--pressed" bindtap="openHistoryPage" aria-label="最近浏览，{{history.length}} 条，点击查看"><text class="profile-stat-value">{{history.length}}</text><text>最近浏览</text></button>
+      <button class="profile-stat" hover-class="profile-stat--pressed" bindtap="openFavorites" aria-label="我的收藏，点击查看"><text class="profile-stat-value">{{isLoggedIn ? favoriteTotal : '—'}}</text><text>我的收藏</text></button>
+      <button class="profile-stat" hover-class="profile-stat--pressed" bindtap="openMyReviews" aria-label="我的评价，点击查看"><text class="profile-stat-value">{{isLoggedIn ? reviewTotal : '—'}}</text><text>我的评价</text></button>
     </view>
 
     <community-support id="support-personal" mode="personal" account="{{isLoggedIn ? user.id : ''}}" />
@@ -106,10 +106,7 @@
     </view>
 
     <view class="card menu section">
-      <view class="menu-row" bindtap="openFavorites"><text>我的收藏</text><text class="muted">{{isLoggedIn ? favoriteLabel : '登录后可用'}} ›</text></view>
-      <view class="menu-row" bindtap="openHistoryPage"><text>最近浏览</text><text class="muted">{{history.length}} 条 ›</text></view>
-      <view class="menu-row" bindtap="openMyReviews"><text>我的评价</text><text class="muted">{{isLoggedIn ? reviewLabel : '登录后可用'}} ›</text></view>
-      <view class="menu-row" bindtap="openSubmit"><text>资料投稿</text><text class="muted">{{submissionLabel}} ›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openSubmit"><text>资料投稿</text><text class="muted">{{submissionLabel}} ›</text></view>
     </view>
 
     <view class="card menu section" wx:if="{{isLoggedIn}}">
@@ -122,14 +119,18 @@
     </view>
 
     <view class="card menu section">
-      <view class="menu-row" bindtap="openFeedback"><text>意见反馈</text><text class="muted">小程序内提交 ›</text></view>
-      <view class="menu-row" bindtap="openWebsite"><text>访问 NKUStudy 网站</text><text>›</text></view>
-      <view class="menu-row" bindtap="openAbout"><text>关于 NKUStudy</text><text>›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openFeedback"><text>意见反馈</text><text class="muted">小程序内提交 ›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openWebsite"><text>访问 NKUStudy 网站</text><text>›</text></view>
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openAbout"><text>关于 NKUStudy</text><text>›</text></view>
     </view>
     <view class="section" wx:if="{{isLoggedIn}}" style="margin-top:16rpx;">
-      <button class="hero-button hero-button--quiet" style="width:100%;color:var(--nk-red, #dc2626);border-color:var(--nk-line, #fecaca);" bindtap="confirmDeleteAccount">注销账号</button>
+      <button class="hero-button hero-button--quiet" hover-class="nk-pressed" hover-stay-time="70" style="width:100%;color:var(--nk-red, #dc2626);border-color:var(--nk-line, #fecaca);" bindtap="confirmDeleteAccount">注销账号</button>
     </view>
-    <view class="profile-note"><view>登录仅用于同步收藏、昵称与本人评价，课程资料仍可免登录浏览</view><view>学生共建 · 非南开大学官方平台</view></view>
+    <view class="profile-note">
+      <view>登录仅用于同步收藏、昵称与本人评价，课程资料仍可免登录浏览</view>
+      <view>学生共建 · 非南开大学官方平台</view>
+      <view class="profile-version">小程序版本 {{miniProgramVersion}}</view>
+    </view>
   </view>
 
   <view class="about-mask" wx:if="{{editingProfile}}" bindtap="closeEditProfile">

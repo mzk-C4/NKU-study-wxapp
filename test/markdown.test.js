@@ -56,6 +56,18 @@ test('returns empty blocks for empty or non-string input', () => {
   assert.deepEqual(parseMarkdown(null), [])
   assert.deepEqual(parseMarkdown(undefined), [])
 })
+
+test('guide images retain their source and reading order without enabling images in other readers', () => {
+  const source = '图前文字\n![课程表](https://nkustudy.top/guide-media/table.png)\n图后文字\n![](https://nkustudy.top/guide-media/chart.jpg)'
+  const blocks = parseMarkdown(source, { allowImages: true })
+  assert.deepEqual(blocks.map(block => block.type), ['paragraph', 'image', 'paragraph', 'image'])
+  assert.equal(blocks[1].src, 'https://nkustudy.top/guide-media/table.png')
+  assert.equal(blocks[1].alt, '课程表')
+  assert.equal(new Set(blocks.map(block => block.id)).size, blocks.length)
+  assert.equal(parseMarkdown(source).some(block => block.type === 'image'), false)
+  const unsafe = parseMarkdown('![说明](http://example.com/a.png)\n![说明](data:image/png;base64,AAAA)', { allowImages: true })
+  assert.equal(unsafe.some(block => block.type === 'image'), false)
+})
 test('parses headings, blockquotes, ordered lists and complete markdown tables', () => {
   const blocks = parseMarkdown([
     '# 标题',
@@ -95,8 +107,8 @@ test('normalizes nbsp entities and never turns unsafe links or HTML into rich co
   assert.equal(unsafe.includes('<img'), false)
 })
 
-test('renders images that stand alone on a line, only over https, and drops every other image syntax', () => {
-  const blocks = parseMarkdown([
+test('renders images that stand alone on a line, only over https, when the caller allows images; other image syntax stays text', () => {
+  const source = [
     '正文',
     '![合作主视觉](https://resources.nkustudy.top/content/mp-announcements/a.png)',
     '![图一](https://example.com/1.png) ![图二](https://example.com/2.png)',
@@ -104,18 +116,22 @@ test('renders images that stand alone on a line, only over https, and drops ever
     '![明文](http://example.com/a.png)',
     '行内 ![说明](https://example.com/inline.png) 图片不渲染',
     '![带空格](https://example.com/a b.png)'
-  ].join('\n'))
+  ].join('\n')
+  // 默认不渲染图片（见上一条测试）；首页公告等显式传 allowImages 才渲染。
+  assert.equal(parseMarkdown(source).some(block => block.type === 'image'), false)
+  const blocks = parseMarkdown(source, { allowImages: true })
   assert.equal(blocks[0].type, 'paragraph')
   assert.deepEqual(blocks[1], { id: 'block-1', type: 'image', src: 'https://resources.nkustudy.top/content/mp-announcements/a.png', alt: '合作主视觉' })
   assert.deepEqual(blocks.slice(2, 4).map(block => [block.type, block.src]), [
     ['image', 'https://example.com/1.png'], ['image', 'https://example.com/2.png']
   ], '一行连写多张图片各成一块')
-  // data: 与 http 图片整块丢弃：不渲染，也不把地址当文字显示。
-  assert.equal(blocks.length, 6)
+  // data: 与 http 图片不当图片显示，也不把地址当文字显示：只留下图片的说明文字（与 main 的规则一致）。
+  assert.deepEqual(blocks.slice(4, 6).map(block => [block.type, block.runs.map(run => run.html).join('')]), [['paragraph', '内嵌'], ['paragraph', '明文']])
+  assert.equal(blocks.length, 8)
   assert.equal(blocks.some(block => block.type === 'image' && !block.src.startsWith('https://')), false)
-  assert.equal(blocks[4].runs.map(run => run.html).join(''), '行内  图片不渲染', '行内图片不渲染，也不留下 ! 或链接')
-  assert.equal(blocks[4].runs.some(run => run.kind === 'link'), false)
-  assert.equal(blocks[5].runs.map(run => run.html).join(''), '![带空格](https://example.com/a b.png)', '地址带空格的不是图片语法，按普通文字原样显示')
+  assert.equal(blocks[6].runs.map(run => run.html).join(''), '行内  图片不渲染', '行内图片不渲染，也不留下 ! 或链接')
+  assert.equal(blocks[6].runs.some(run => run.kind === 'link'), false)
+  assert.equal(blocks[7].runs.map(run => run.html).join(''), '![带空格](https://example.com/a b.png)', '地址带空格的不是图片语法，按普通文字原样显示')
   // 列表和表格里的图片语法同样不渲染，其余文字照常。
   const mixed = parseMarkdown('- ![图](https://example.com/a.png) 条目\n| ![图](https://example.com/a.png) | 说明 |\n| --- | --- |\n|单元格|内容|')
   assert.equal(mixed[0].runs.map(run => run.html).join(''), ' 条目')

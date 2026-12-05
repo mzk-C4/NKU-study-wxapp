@@ -221,7 +221,8 @@ function createWriteReviewPage(api = publicApi) {
       } else if (this.data.courseId) {
         const course = await api.getCourse(this.data.courseId)
         if (stale()) return
-        const teacherOptions = [...new Set((course.teacher_groups || []).map(item => item && item.teacher_name).filter(Boolean))]
+        const reviewedTeachers = (course.teacher_groups || []).map(item => item && item.teacher_name).filter(Boolean)
+        const teacherOptions = [...new Set([...(course.teachers || []), ...reviewedTeachers])]
         this.setData({ course, teacherOptions, pickerMode: false, isGroupMode: false, isCatalogMode: false, loading: false, error: '', ...rules })
       } else if (this.data.groupCourseTitle) {
         // 从历史评价组进入：course_title 精确命中已有评价组
@@ -318,7 +319,7 @@ function createWriteReviewPage(api = publicApi) {
     if (this.data.loading || this.data.error || !this.data.course) return
     if (this._draft && this._draft.account !== drafts.owner(false)) { this.startDraft(); return }
     const { course, isGroupMode, groupCourseTitle, teacher, rating, body, minLength } = this.data
-    if (!teacher.trim() || !rating || body.trim().length < minLength) {
+    if (!teacher.trim() || !Number.isInteger(rating) || rating < 1 || rating > 5 || body.trim().length < minLength) {
       wx.showToast({ title: `请填写教师、完成评分并填写至少 ${minLength} 字`, icon: 'none' })
       return
     }

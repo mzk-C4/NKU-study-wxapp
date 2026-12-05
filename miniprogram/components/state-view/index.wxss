@@ -9,3 +9,5 @@
 .skeleton-card { padding:24rpx; margin-bottom:16rpx; border:1rpx solid var(--nk-line, #E8E2EC); border-radius:24rpx; background:var(--nk-surface, #FFFDF8); }
 .skeleton-line { height:24rpx; border-radius:8rpx; background:var(--nk-soft, #E8E2EC); }
 .skeleton-line.short { width:60%; height:18rpx; margin-top:20rpx; }
+
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }

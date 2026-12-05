@@ -1,6 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { createRequestGeneration } = require('../miniprogram/utils/request-generation')
+const { parseMarkdown } = require('../miniprogram/utils/markdown')
 
 test('website entry only copies the fixed homepage URL and handles copy failures', t => {
   const previousPage = global.Page
@@ -57,6 +58,101 @@ test('profile retains a neutral website entry with no in-app donation UI or paym
   assert.ok(config.pages.includes('pages/donate/index'))
 })
 
+test('course overview opens both forms of handbook links in-app and still copies other links', async t => {
+  const oldPage = global.Page
+  const oldWx = global.wx
+  const routes = []
+  const copied = []
+  let history
+  let overview
+  global.Page = definition => { overview = definition }
+  global.wx = {
+    navigateTo: options => routes.push(options.url),
+    setClipboardData: options => copied.push(options.data),
+    getStorageSync: () => undefined,
+    setStorageSync: (key, value) => { if (key === 'browse_history') history = value },
+    setNavigationBarTitle: () => {}
+  }
+  const modulePath = require.resolve('../miniprogram/pages/course-overview/index')
+  t.after(() => {
+    global.Page = oldPage
+    global.wx = oldWx
+    delete require.cache[modulePath]
+  })
+  delete require.cache[modulePath]
+  require(modulePath)
+  const handbook = 'handbook-nekywqk5giak28k8cwpcoqkanjb'
+  const feishu = 'https://nankai.feishu.cn/wiki/NekYwQK5GiAk28k8cwPcoQKanJb'
+  const lookalike = `https://nkustudy.top.example/guides/${handbook}/`
+  const tap = href => overview.openDescriptionLink({ currentTarget: { dataset: { href } } })
+  tap(`https://nkustudy.top/guides/${handbook}/`)
+  tap(`https://nkustudy.top/guides/${handbook}#fs-heading-3`)
+  // Match the public descriptions of the three separately indexed courses.
+  const softwareHandbook = 'handbook-pu3wwic5bizpgpkzi9hctkutnge'
+  const aiHandbook = 'handbook-ftn9wyjgfi07wzk18qccmw99nje'
+  const github = 'https://github.com/Asever611/NKU-SE-Passport/tree/main/2_1_离散数学_陈锐'
+  const otherFeishu = 'https://nankai.feishu.cn/wiki/Vh4kwkuuuiAcNokoH6ycATtknBg'
+  const description = [
+    `[NKU-SE-Passport 课程资料](${github})`,
+    `[学习指南针 · 软件学院篇「离散数学」](https://nkustudy.top/guides/${softwareHandbook}/)`,
+    `[学习指南针 · 计密网生存手册](https://nkustudy.top/guides/${handbook}/) · [飞书原文](${feishu})`,
+    `[学习指南针 · 人工智能学院生存手册](https://nkustudy.top/guides/${aiHandbook}/)`,
+    `[飞书原文](https://nankai.feishu.cn/wiki/FTn9wyjGfi07WZk18qccMw99nje?from=course#section)`,
+    `[飞书原文](${otherFeishu})`
+  ].join('\n\n')
+  const { publicApi } = require('../miniprogram/services/public-api')
+  const course = { id: 'course', name: '测试课程', description, contributors: ['markdown'] }
+  t.mock.method(publicApi, 'getCourse', async () => course)
+  overview.data.id = course.id
+  overview.setData = patch => Object.assign(overview.data, patch)
+  await overview.loadCourse()
+  assert.equal(overview.data.error, '')
+  assert.equal(overview.data.course.description, description)
+  assert.deepEqual(overview.data.course.contributors, ['markdown'])
+  assert.equal(history[0].contributors, undefined)
+  assert.deepEqual(overview.data.courseSources.map(source => source.platform),
+    ['GitHub', '飞书手册', '飞书手册', '飞书手册', '飞书手册', '飞书文档'])
+  assert.equal(overview.data.courseSources[0].detail, 'Asever611/NKU-SE-Passport')
+  assert.equal(overview.data.courseSources[1].detail, '手册整理：崔迪及各篇署名贡献者')
+  assert.equal(overview.data.courseSources.some(source => source.href === feishu), false)
+  assert.equal(overview.data.courseSources.at(-1).action, '复制链接')
+  const runs = overview.data.descriptionBlocks.flatMap(block => block.runs).filter(run => run.kind === 'link')
+  assert.equal(runs.length, 7)
+  assert.deepEqual(runs.map(run => run.href), parseMarkdown(description).flatMap(block => block.runs)
+    .filter(run => run.kind === 'link').map(run => run.href))
+  assert.equal(runs[3].text, '手册原文（小程序内）')
+  assert.equal(runs[5].text, '手册原文（小程序内）')
+  assert.equal(runs[6].text, '飞书原文')
+  for (const { href } of runs) tap(href)
+  const lookalikeFeishu = feishu.replace('feishu.cn', 'feishu.cn.example')
+  const wrongCaseToken = feishu.replace('NekYw', 'nekyw')
+  const docx = feishu.replace('/wiki/', '/docx/')
+  tap(lookalike)
+  tap(lookalikeFeishu)
+  tap(wrongCaseToken)
+  tap(docx)
+  tap('javascript:alert(1)')
+  assert.deepEqual(routes, [handbook, handbook, softwareHandbook, handbook, handbook, aiHandbook, aiHandbook]
+    .map(id => `/pages/guide-detail/index?id=${id}`))
+  assert.deepEqual(copied, [github, otherFeishu, lookalike, lookalikeFeishu, wrongCaseToken, docx])
+})
+
+test('course credit sources deduplicate citations and reject spoofed site names', () => {
+  const { collectCourseSources } = require('../miniprogram/pages/course-overview/credits')
+  const sources = collectCourseSources(parseMarkdown([
+    '[误导链接](https://github.com.example/owner/repo)',
+    '[误导链接](https://nankai.feishu.cn@example.org/wiki/abc)',
+    '[普通参考](https://example.org/)',
+    '| 类别 | 来源 |',
+    '| --- | --- |',
+    '| 作业 | [飞书作业](https://nankai.feishu.cn/docx/example) |',
+    '',
+    '[飞书作业重复](https://nankai.feishu.cn/docx/example)'
+  ].join('\n')))
+  assert.deepEqual(sources.map(({ platform, title }) => [platform, title]), [['飞书文档', '飞书作业']])
+  assert.deepEqual(collectCourseSources(parseMarkdown('没有明确引用')), [])
+})
+
 test('only the latest request token may update a page', () => {
   const requests = createRequestGeneration()
   const firstQuery = requests.begin({ newQuery: true })
@@ -87,7 +183,7 @@ test('write-review load failure has an in-page retry that can recover', async ()
     async getCourse() {
       attempts += 1
       if (attempts === 1) throw new Error('服务暂时不可用')
-      return { id: 'course-1' }
+      return { id: 'course-1', teachers: ['刘明铭', '杨东宝'], teacher_groups: [{ teacher_name: '刘明铭', review_count: 2 }] }
     },
     async getCourseReviewGroups() { return [] },
     async submitReview() {}
@@ -103,7 +199,8 @@ test('write-review load failure has an in-page retry that can recover', async ()
   await page.prepare()
   assert.equal(page.data.loading, false)
   assert.equal(page.data.error, '')
-  assert.deepEqual(page.data.course, { id: 'course-1' })
+  assert.equal(page.data.course.id, 'course-1')
+  assert.deepEqual(page.data.teacherOptions, ['刘明铭', '杨东宝'])
   delete global.wx
   if (previousWx !== undefined) global.wx = previousWx
 })
@@ -196,6 +293,38 @@ test('resource submission uses the website while feedback stays native', () => {
   assert.match(participate, /https:\/\/nkustudy\.top\/participate\//)
   assert.match(feedback, /bindtap="submit">提交反馈/)
   assert.doesNotMatch(feedback, /web-view/)
+})
+
+test('profile footer shows the packaged version and prefers the current release version on each visit', t => {
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const previousWx = global.wx
+  const previousPage = global.Page
+  global.Page = () => {}
+  t.after(() => { global.wx = previousWx; global.Page = previousPage })
+  const { createProfilePage } = require('../miniprogram/pages/profile/index')
+  const page = createProfilePage({}, { readSession: () => null })
+  page.setData = patch => Object.assign(page.data, patch)
+  global.wx = {
+    getStorageSync: () => undefined,
+    request() { assert.fail('version display must not make a network request') }
+  }
+  assert.equal(page.data.miniProgramVersion, '2.4.3')
+  for (const [refresh, expected] of [
+    [() => ({ miniProgram: { envVersion: 'release', version: '2.4.4' } }), '2.4.4'],
+    [() => ({ miniProgram: { envVersion: 'trial' } }), '2.4.3'],
+    [() => ({ miniProgram: { envVersion: 'develop' } }), '2.4.3'],
+    [() => ({ miniProgram: { envVersion: 'release', version: ' ' } }), '2.4.3'],
+    [() => { throw new Error('unsupported') }, '2.4.3'],
+    [undefined, '2.4.3']
+  ]) {
+    global.wx.getAccountInfoSync = refresh
+    page.onShow()
+    assert.equal(page.data.miniProgramVersion, expected)
+    assert.equal(page.data.isLoggedIn, false)
+  }
+  const template = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/profile/index.wxml'), 'utf8')
+  assert.match(template, /<view class="profile-version">小程序版本 \{\{miniProgramVersion\}\}<\/view>/)
 })
 
 test('profile login action owns a full-width native button layout', () => {

@@ -2,8 +2,8 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { SEEN_KEY, CACHE_KEY, NKUCS_URL, MAX_ITEMS, homeAnnouncementView, announcementText, createAnnouncementReader, createAnnouncementLoader } = require('../miniprogram/features/home-announcement')
-const { publicApi } = require('../miniprogram/services/public-api')
+const { SEEN_KEY, CACHE_KEY, MAX_ITEMS, NKUCS_URL, announcementView, homeAnnouncementView, announcementText, createAnnouncementReader, createAnnouncementLoader } = require('../miniprogram/features/home-announcement')
+const { createPublicApi, publicApi } = require('../miniprogram/services/public-api')
 const feedbackApi = require('../miniprogram/utils/feedback-api')
 const auth = require('../miniprogram/utils/auth-session')
 function page(name) {
@@ -64,9 +64,10 @@ test('announcement view lists items newest first with rendered Markdown, safe im
   assert.equal(view.popupId, 'a-notice02')
   assert.equal(view.count, 2)
   assert.equal(view.revision, 'rev-1')
-  assert.deepEqual(view.items[0].blocks.map(block => block.type), ['heading', 'image', 'paragraph'])
+  // 非 https 的图片（这里是内嵌 base64）不当图片显示：与 main 的 Markdown 规则一致，退回成一段说明文字（图片的 alt）。
+  assert.deepEqual(view.items[0].blocks.map(block => block.type), ['heading', 'image', 'paragraph', 'paragraph'])
   assert.deepEqual(view.items[0].blocks[1], { id: 'block-1', type: 'image', src: 'https://resources.nkustudy.top/content/mp-announcements/a.png', alt: '合作主视觉' })
-  assert.equal(announcementText(view), '第二条\n小标题\n官网', '提醒弹窗只取要弹出的那条，图片不占文字')
+  assert.equal(announcementText(view), '第二条\n小标题\n内嵌\n官网', '提醒弹窗只取要弹出的那条；图片本身不占文字，被拒绝的图片只留下说明文字')
   assert.equal(homeAnnouncementView(payload(Array.from({ length: 25 }, (_, index) => ({ ...NOTICE, id: `a-many0${index}`, popup: false })))).count, MAX_ITEMS)
   assert.equal(homeAnnouncementView({ items: [NOTICE] }).revision.includes('a-notice01'), true, '接口没给 revision 时用内容自己算')
 })
@@ -198,6 +199,58 @@ test('announcement images preview only over https and links go to in-app pages o
   home.openAnnouncementLink({ currentTarget: { dataset: { href: 'http://example.com/' } } })
   assert.equal(navigations.length, 2)
   assert.equal(copied.length, 2)
+})
+
+test('recent updates show public course tags without repeating them in card titles', async () => {
+  const api = createPublicApi({
+    async get(route) {
+      assert.equal(route, '/home')
+      return {
+        latest_updates: [
+          { id: 'discrete', title: '离散数学（计算机学院）', summary: '课程简介', tags: ['计算机学院', '普通班'], hiddenMetaTags: ['内部分类'] },
+          { id: 'older', title: '旧格式课程（实验）', updated_at: '2026-11-21' },
+          { id: 'math', title: '线性代数(工科大类)', tags: ['普通班'] }
+        ]
+      }
+    }
+  })
+  const response = await api.getHome()
+  const updates = page('home').buildUpdates(response.latest_updates)
+  assert.deepEqual(updates.map(({ id, title, tags }) => ({ id, title, tags })), [
+    { id: 'discrete', title: '离散数学', tags: ['计算机学院', '普通班'] },
+    { id: 'older', title: '旧格式课程（实验）', tags: [] },
+    { id: 'math', title: '线性代数(工科大类)', tags: ['普通班'] }
+  ])
+  assert.equal(response.latest_updates[0].title, '离散数学（计算机学院）')
+  assert.equal(updates[0].lead, '课程简介')
+  assert.equal(updates[1].updated, '2026-11-21')
+  const markup = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/home/index.wxml'), 'utf8')
+  assert.match(markup, /class="update-tags" wx:if="{{item.tags.length}}"/)
+  assert.match(markup, /<tag-chip wx:for="{{item.tags}}" wx:for-item="tag" wx:key="\*this" text="{{tag}}"/)
+})
+
+test('recent updates wrap encoded URLs without truncating overview text or sources', () => {
+  const source = '[NKU-SE-Passport · 并行与分布式程序设计](https://github.com/Asever611/NKU-SE-Passport/tree/main/3_1_' + '%E5%B9%B6%E8%A1%8C'.repeat(32) + ')'
+  const summary = '往届资料涉及 Pthread、OpenMP、MPI 和 CUDA。' + source
+  const [update] = page('home').buildUpdates([{ id: 'parallel', title: '并行与分布式程序设计', summary, updated: '2026-11-22' }])
+  assert.equal(update.lead, summary)
+  const [pointUpdate] = page('home').buildUpdates([{ id: 'parallel', summary: '资料说明\n- ' + source }])
+  assert.equal(pointUpdate.points[0].text, source)
+  const styles = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/home/index.wxss'), 'utf8')
+  const rule = selector => {
+    const match = styles.match(new RegExp('\\.' + selector + '\\s*\\{([^}]+)\\}'))
+    assert.ok(match, selector)
+    return match[1]
+  }
+  assert.match(rule('update-row'), /max-width:\s*100%/)
+  assert.match(rule('update-row'), /box-sizing:\s*border-box/)
+  assert.match(rule('update-head'), /flex-wrap:\s*wrap/)
+  for (const selector of ['update-lead', 'update-point-text', 'update-title']) {
+    assert.match(rule(selector), /word-break:\s*break-all/)
+    assert.match(rule(selector), /overflow-wrap:\s*anywhere/)
+    assert.doesNotMatch(rule(selector), /line-clamp|nowrap/)
+  }
+  assert.match(rule('update-point-text'), /min-width:\s*0/)
 })
 
 test('native submission requires a valid session and reports actual content-feedback acceptance', async t => {

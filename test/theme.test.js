@@ -69,9 +69,7 @@ test('failed persistence never changes displayed preference and offers a retry m
 })
 test('every registered page owns theme lifecycle and page-meta; no independent system-theme CSS', () => {
   const app = JSON.parse(read('app.json'))
-  // 分包页面（校园地图、指南针 AI）与主包页面遵守同一条规则。
-  const routes = app.pages.concat(...(app.subPackages || []).map(item => item.pages.map(page => `${item.root}/${page}`)))
-  for (const route of routes) {
+  for (const route of [...app.pages, ...(app.subPackages || []).flatMap(group => group.pages.map(page => `${group.root}/${page}`))]) {
     assert.match(read(route + '.js'), /registerThemedPage\(/, route)
     const template = read(route + '.wxml')
     assert.match(template, /^<page-meta page-style="\{\{themePageStyle\}\}"/, route)

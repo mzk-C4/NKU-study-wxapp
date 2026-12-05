@@ -17,6 +17,18 @@ function openGuide(guideId) {
   wx.navigateTo({ url: `/pages/guide-detail/index?id=${encodeURIComponent(guideId)}` })
 }
 
+function guideIdForHandbookUrl(href) {
+  const guide = /^https:\/\/nkustudy\.top\/guides\/(handbook-[a-z0-9]+(?:-[a-z0-9]+)*)\/?(?:[?#][^\s<>]*)?$/.exec(href)
+  return guide ? guide[1] : ''
+}
+
+function openHandbookLink(href) {
+  const id = guideIdForHandbookUrl(href)
+  if (!id) return false
+  openGuide(id)
+  return true
+}
+
 function openGuideCategory(category = '') {
   const normalized = String(category == null ? '' : category).trim().slice(0, 40)
   const suffix = normalized ? `?category=${encodeURIComponent(normalized)}` : ''
@@ -46,6 +58,8 @@ module.exports = {
   openSearch,
   openCourseResources,
   openGuide,
+  guideIdForHandbookUrl,
+  openHandbookLink,
   openGuideCategory,
   openGuideSearch,
   openGuideDocuments,

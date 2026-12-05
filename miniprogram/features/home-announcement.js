@@ -25,7 +25,7 @@ function toItems(payload) {
     return {
       id: String(source.id || `announcement-${index}`),
       title: String(source.title == null ? '' : source.title).trim(),
-      blocks: parseMarkdown(String(source.content == null ? '' : source.content)),
+      blocks: parseMarkdown(String(source.content == null ? '' : source.content), { allowImages: true }),
       popup: source.popup === true,
       date: Number.isNaN(publishedAt) ? '' : localDate(publishedAt)
     }

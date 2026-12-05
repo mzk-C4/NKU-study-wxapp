@@ -2,8 +2,23 @@ const { registerPage: registerThemedPage } = require('../../utils/theme')
 const { reportVisit } = require('../../utils/visit-report')
 const theme = require('../../utils/theme')
 const { publicApi } = require('../../services/public-api')
-const { parseMarkdown } = require('../../utils/markdown')
+const { parseMarkdown, validHttpsUrl } = require('../../utils/markdown')
+const { guideIdForHandbookSource } = require('../../features/learning-compass/handbook-links')
+const { collectCourseSources } = require('./credits')
+const navigation = require('../../utils/navigation')
 const authSession = require('../../utils/auth-session')
+
+function descriptionBlocksForCourse(description) {
+  const blocks = parseMarkdown(description)
+  for (const block of blocks) {
+    for (const run of block.runs || []) {
+      if (run.kind === 'link' && run.text === '飞书原文' && guideIdForHandbookSource(run.href)) {
+        run.text = '手册原文（小程序内）'
+      }
+    }
+  }
+  return blocks
+}
 
 registerThemedPage({
   onShareAppMessage() {
@@ -16,7 +31,7 @@ registerThemedPage({
     return { title: `${this.data.course?.name || '南开课程'} · NKUStudy` }
   },
   data: {
- id: '', loading: true, error: '', course: null, favorite: false, favoriteLoading: false, favoriteSaving: false, descriptionBlocks: [] },
+ id: '', loading: true, error: '', course: null, favorite: false, favoriteLoading: false, favoriteSaving: false, descriptionBlocks: [], courseSources: [], teacherCards: [] },
   onLoad(options) { reportVisit('/mp/course-overview'); this.setData({ id: options.id || '' }); this.loadCourse() },
   onShow() { if (this.data.course) this.loadFavoriteState() ; },
 
@@ -25,10 +40,24 @@ registerThemedPage({
     this.setData({ loading: true, error: '' })
     try {
       const course = await publicApi.getCourse(this.data.id)
+      const { contributors, ...visitedCourse } = course
       const history = wx.getStorageSync('browse_history') || []
-      const next = [course, ...history.filter(item => item.id !== course.id)].slice(0, 20)
+      const next = [visitedCourse, ...history.filter(item => item.id !== course.id)].slice(0, 20)
       wx.setStorageSync('browse_history', next)
-      this.setData({ course, descriptionBlocks: parseMarkdown(course.description), loading: false })
+      const teacherGroups = new Map((course.teacher_groups || [])
+        .filter(group => group.teacher_name)
+        .map(group => [group.teacher_name, group]))
+      const teacherNames = new Set([...(course.teachers || []), ...teacherGroups.keys()])
+      const teacherCards = Array.from(teacherNames, name => {
+        const group = teacherGroups.get(name)
+        return {
+          name,
+          initial: group?.teacher_name_short || Array.from(name)[0],
+          reviewCount: group?.review_count || 0
+        }
+      })
+      const descriptionBlocks = descriptionBlocksForCourse(course.description)
+      this.setData({ course, descriptionBlocks, courseSources: collectCourseSources(descriptionBlocks), teacherCards, loading: false })
       wx.setNavigationBarTitle({ title: course.name })
       this.loadFavoriteState()
     } catch (error) { this.setData({ loading: false, error: error.message }) }
@@ -53,9 +82,11 @@ registerThemedPage({
     }
   },
 
-  copyLink(event) {
-    const href = event.currentTarget.dataset.href
-    if (!href) return
+  openDescriptionLink(event) {
+    const href = validHttpsUrl(event?.currentTarget?.dataset?.href)
+    if (!href || navigation.openHandbookLink(href)) return
+    const guideId = guideIdForHandbookSource(href)
+    if (guideId) return navigation.openGuide(guideId)
     wx.setClipboardData({
       data: href,
       success() { wx.showToast({ title: '链接已复制，请在浏览器打开', icon: 'none' }) }

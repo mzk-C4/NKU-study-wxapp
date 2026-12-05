@@ -48,6 +48,25 @@ test('adapter encodes dynamic paths and keeps production query names', async () 
   assert.deepEqual(calls[2].data, { page: 1, page_size: 100, q: '概率' })
 })
 
+test('course detail exposes only the website’s public contributor display names', async () => {
+  const api = publicApi.createPublicApi({
+    async get(path) {
+      if (path === '/courses/uncredited') return { id: 'uncredited' }
+      return {
+        id: 'course',
+        contributors: [' markdown ', 'markdown', '', null, { name: 'private', user_id: 12 }, '贡献同学'],
+        contact: 'private',
+        contributor_accounts: [{ name: 'not public', email: 'hidden' }]
+      }
+    }
+  }, { apiProfile: 'production' })
+  const detail = await api.getCourse('course')
+  assert.deepEqual(detail.contributors, ['markdown', '贡献同学'])
+  assert.equal(detail.contact, undefined)
+  assert.equal(detail.contributor_accounts, undefined)
+  assert.deepEqual((await api.getCourse('uncredited')).contributors, [])
+})
+
 test('course, resource and review DTOs use explicit public-field whitelists', () => {
   const forbidden = new Set([
     'basePath', 'path', 'resourceRoot', 'source', 'repository', 'revision', 'review_status',

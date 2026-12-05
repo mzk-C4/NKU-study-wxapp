@@ -11,7 +11,7 @@
   </view>
   <view class="reviews-list-head"><view class="reviews-list-title">{{hasSearchQuery ? '搜索结果' : '全部课评'}}</view><text class="micro">评分与评价数一起看</text></view>
   <state-view loading="{{loading}}" error="{{error}}" empty="{{!loading && !error && !visibleGroups.length}}" empty-text="{{hasSearchQuery ? '没有匹配的课程或教师' : '暂无评价'}}" bindretry="loadGroups"></state-view>
-  <view class="card review-group-card" wx:for="{{visibleGroups}}" wx:key="group_key" data-group="{{item}}" bindtap="openGroup">
+  <view class="card review-group-card {{index < 6 ? 'nk-enter' : ''}}" hover-class="nk-pressed" hover-stay-time="70" style="animation-delay: {{index < 6 ? index * 25 : 0}}ms;" wx:for="{{visibleGroups}}" wx:key="group_key" data-group="{{item}}" bindtap="openGroup">
     <view class="group-head">
       <view class="group-left">
         <rich-text class="group-course" nodes="{{item.highlighted_course_name}}"></rich-text>
@@ -29,5 +29,5 @@
     </view>
   </view>
   <view class="micro muted" wx:if="{{hasMore && !loading}}" style="text-align:center;padding:24rpx;" bindtap="loadMore">点击加载更多</view>
-  <view class="write-review-fab" bindtap="writeReview" aria-role="button" aria-label="写评价">✍ 写评价</view>
+  <button class="write-review-fab" hover-class="nk-pressed" hover-stay-time="70" bindtap="writeReview" aria-label="写评价">✍ 写评价</button>
 </view>

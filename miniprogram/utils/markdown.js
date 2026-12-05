@@ -69,21 +69,24 @@ function tableCells(cells, rowIndex) {
   return cells.map((cell, cellIndex) => ({ id: `cell-${rowIndex}-${cellIndex}`, runs: parseInlineRuns(cell) }))
 }
 
-function parseMarkdown(source) {
+function parseMarkdown(source, options = {}) {
   if (typeof source !== 'string') return []
   const lines = normalizeDisplayText(source).replace(/\r/g, '').split('\n')
   const blocks = []
   for (let index = 0; index < lines.length;) {
     const line = lines[index].trim()
     if (!line) { index += 1; continue }
-    // 独占一行的图片成为 image 块，页面用 <image> 渲染并可点开大图。只接受 https 地址：
-    // http、data:（内嵌 base64）等写法直接丢弃，不当图片也不当文字显示。
-    if (IMAGE_LINE.test(line)) {
+    // 图片默认不渲染：首页公告、学生经验等显式传 allowImages 才渲染。独占一行的图片成为 image 块，
+    // 页面用 <image> 渲染并可点开大图。只接受 https 地址：http、data:（内嵌 base64）等写法不当图片显示，
+    // 退回成一段说明文字。
+    const picture = options.allowImages && IMAGE_LINE.test(line)
+    if (picture) {
       let image
       IMAGE_TOKEN.lastIndex = 0
       while ((image = IMAGE_TOKEN.exec(line)) !== null) {
         const src = validHttpsUrl(image[2])
         if (src) blocks.push({ type: 'image', src, alt: normalizeDisplayText(image[1]) })
+        else blocks.push({ type: 'paragraph', runs: parseInlineRuns(image[1]) })
       }
       index += 1
       continue

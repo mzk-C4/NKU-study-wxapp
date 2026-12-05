@@ -5,6 +5,7 @@ const childProcess = require('node:child_process')
 const root = path.resolve(__dirname, '..')
 const miniRoot = path.join(root, 'miniprogram')
 const app = JSON.parse(fs.readFileSync(path.join(miniRoot, 'app.json'), 'utf8'))
+const pages = [...app.pages, ...(app.subPackages || []).flatMap(group => group.pages.map(page => `${group.root}/${page}`))]
 const failures = []
 
 function fail(message) { failures.push(message) }

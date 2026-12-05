@@ -326,7 +326,8 @@ function mapHome(rawData) {
       id: toText(item && item.id),
       title: toText(item && item.title),
       summary: toText(item && item.summary),
-      updated: toText(item && (item.updated || item.updated_at))
+      updated: toText(item && (item.updated || item.updated_at)),
+      tags: toTextArray(item && item.tags)
     })) : [],
     review_submission: {
       min_length: Math.max(1, Number(submission.min_length) || 12),
@@ -617,7 +618,9 @@ function createPublicApi(client = request, options = {}) {
       return mapCourseList(await client.get('/courses', courseQuery(query)))
     },
     async getCourse(courseUid) {
-      return mapCourse(await client.get(`/courses/${encodePathSegment(courseUid)}`))
+      const raw = await client.get(`/courses/${encodePathSegment(courseUid)}`)
+      const contributors = [...new Set(toTextArray(raw && raw.contributors).map(name => name.slice(0, 40)))].slice(0, 20)
+      return { ...mapCourse(raw), contributors }
     },
     async getCourseResources(courseUid) {
       const data = await client.get(`/courses/${encodePathSegment(courseUid)}/resources`)
