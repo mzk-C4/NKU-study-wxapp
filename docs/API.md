@@ -36,7 +36,8 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 | 方法 | 路径 | 客户端用途 |
 |---|---|---|
 | GET | `/health` | 发布与运维检查 |
-| GET | `/home` | 公告、热门课程、最近更新及其公开课程标签 `latest_updates[].tags` |
+| GET | `/home` | 热门课程、最近更新及其公开课程标签 `latest_updates[].tags`、社区花币公开计数；`announcement` 是网站首页公告栏，2026-12-04 起小程序不再读取 |
+| GET | `/mp/announcements` | 小程序公告（2026-12-04 接入）：网站后台「内容管理 → 小程序公告」配置，与网站公告是两份内容 |
 | POST | `/community-support/downloads` | 下载完成记花；按账号/游客归属，能力门禁 |
 | GET | `/me/community-support` | 登录本人花币统计及等级计算 |
 | GET | `/search-index` | 同一版本的课程、教师、资料和指南搜索快照 |
@@ -47,6 +48,7 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 | GET | `/courses` | 课程列表、搜索、筛选和分页 |
 | GET | `/courses/{courseUid}` | 课程详情 |
 | GET | `/courses/{courseUid}/resources` | 课程资源与 R2 下载地址 |
+| GET | `/resources/download-url` | 课程资料下载或复制链接前，换取 10 分钟内有效的下载链接（2026-12-04 接入） |
 | GET | `/review-groups` | 网站评价分组；未匹配分组正常保留 |
 | GET | `/review-groups/{groupKey}` | 评价分组详情 |
 | POST | `/auth/wechat` | `wx.login` code 换取 30 天 Bearer Token |
@@ -239,12 +241,23 @@ Fuse 权重为 `name 0.30 / short_name 0.20 / aliases 0.15 / tags 0.15 / teacher
 
 `downloadFile` 合法域名必须配置 `https://resources.nkustudy.top`，不是 `web-view` 的业务域名，也不能只配置 `https://nkustudy.top`。本轮未修改后台配置或关闭合法域名校验；网站可下载不能代替小程序真机验收。指南原件的 source-opener 流程本轮未改。
 
+2026-12-04 下载链接改为先换取再使用（依据网站仓库 `docs/API.md` 的 `GET /api/v1/resources/download-url`，已对照预览环境的真实响应）：网站把课程资料的下载限制为仅校园网之后，列表里的公开直链不再能直接下载，所以资料详情页在每次「下载并打开」「复制链接」之前，都先调用 `GET /resources/download-url?course=<课程uid>&path=<列表里的 download_url 原样>`，再使用返回的 `data.url`。
+
+- 请求由 `services/public-api.js` 的 `getDownloadUrl(courseUid, downloadUrl)` 发出，查询参数以对象交给 `wx.request`，不自行拼接或预编码；超时 10 秒，不带登录态。课程编号取列表项的 `course_id`，缺失时取页面路由里的 `courseId`。
+- 成功响应 `{ code: 0, data: { url, expiresInSeconds: 600 } }`。`url` 与公开直链同主机、同路径，只多两个查询参数；网站未开启限制时 `data` 为 `{ url, unrestricted: true }`，`url` 就是公开直链。两种情况都只接受主机严格等于 `resources.nkustudy.top` 的地址，其它域名视为不可用并退回公开直链。
+- `403 CAMPUS_NETWORK_REQUIRED`：不在校园网。弹窗展示服务端 `message` 并提示连接校园网后重试，不发起下载。`429`：提示稍后重试。`404`、网络失败等走原有的「下载失败」对话框（可重试、复制链接、反馈失效）。
+- 下载工具（`utils/resource-download.js`）通过 `options.resolveDownloadUrl` 获取链接，每次下载和每次重试都重新换取，不缓存；换取失败时会解除「下载中」占用，用户可以再次点击。没有传 `resolveDownloadUrl` 的调用沿用公开直链（限制开启前的旧行为）。
+- 复制链接：能换取时复制 10 分钟内有效的链接并提示有效期；换不到（例如不在校园网）时退回复制原始链接，并如实说明它在校园网外或限制生效后可能打不开。
+- 域名不变，所以 `downloadFile` 合法域名不需要改；指南原件（`guide-sources/`）与头像不在限制范围内，`source-opener` 流程未改。`resources.nkustudy.top` 前的转发由网站侧的 Cloudflare Worker 完成（网站仓库 `workers/resource-gate/`），小程序不感知。
+- 验证范围：本仓库 395 项本地测试与静态检查通过（Node 24）。开发者工具、真机、体验版与生产环境尚未验证；体验版需在校园网内实测下载，并在校园网外确认出现「仅校园网可以下载」。
+
 ## 资料投稿、原生反馈与公告（2026-09-28，2.0.1 要求修正）
 
 - 用户澄清：资料投稿仍由网站完成，只有意见反馈在小程序内提交。“我的 → 资料投稿”打开固定 `https://nkustudy.top/participate/` 的 web-view；原生 `submit-resource` 页已取消注册并排除打包，源码与本机已有草稿不删除。真机打开网站仍需 nkustudy.top 业务域名配置。
 - 模拟器补验实际出现“不支持打开该网页”，参与页已增加加载错误后的固定链接复制、手动选择和重试入口，并实看回退界面；该回退不代表域名已放行，网站投稿仍由用户在网站完成。
 - “我的 → 意见反馈”继续进入原生 `feedback` 页，通过既有 `POST https://nkustudy.top/feedback-api/submit` 提交标题、正文、类型、可选联系方式与投诉上下文；使用既有会话凭证，鉴权与手机号验证由服务端执行。保留公开反馈、本人反馈及管理员回复；本轮不改变该接口或提交逻辑，不向生产发送测试内容。
 - 后续反馈可靠性补验：重新读取公开后端 `handleFeedbackSubmit`，确认成功正文为 `{ok:true}`。原生反馈页现要求整数 2xx 状态码且 `ok === true` 才清空表单；异常响应、401/403/429 及网络失败保留本页内容，使用受控提示，不直出服务端内部错误。提交期间锁定输入与类型、防重复；网络结果不确定时提示先核对“我的反馈”，不自动重发。链接预填容忍错误 URL 编码并限制长度。未改变接口、登录和服务端验证规则，未进行真实生产写入。
+- 2026-12-04 公告改为读 `GET /mp/announcements`（下面几条 2026-10-08 的合作公告描述是历史记录，已被本条取代）。内容在网站后台「内容管理 → 小程序公告」配置，与网站公告、网站首页公告栏是三份不同的内容；客户端不再内置 HiNKU 合作公告，也不再使用 `/home` 的 `announcement` 字符串。响应 `{code:0, data:{revision, items:[{id, title, content, popup, publishedAt}]}}`：只含已发布公告、新的在前，`content` 为 Markdown，公开、匿名、ETag 缓存 60 秒。首页弹窗按列表渲染标题、日期和正文，支持标题、列表、引用、表格、粗体/斜体/删除线/代码、链接；图片必须独占一行且为 https 地址（`data:`、`http` 的图片不渲染），点击用 `wx.previewImage` 查看并可保存。链接指向 `nkucs.icu` 或站内反馈页时打开对应页面，其余复制链接。只自动弹最新一条勾选「弹出提示」的公告，按公告 `id` 记住已读（`nkustudy_mp_announcement_seen_v1`），改正文不重弹，新的弹出公告才重弹；非首页前台恢复仍用纯文字 `wx.showModal` 提醒。请求失败（包括主站尚未部署该接口时的 404）不报错，退回 7 天内最近一次成功的结果（`nkustudy_mp_announcements_v1`，最多 20 条）；没有缓存就不显示公告。发布顺序：主站先上线该接口，再发小程序新版本。
 - 首页继续读取 `/home` 的 `announcement` 字符串；2026-10-08 增加客户端固定的 HiNKU 合作公告，与远程正文共同展示，分别记录已读版本（沿用远程公告键，新增合作公告键）。首次或任一正文更新自动弹出，关闭后相同内容不再自动弹出；远程请求失败仍可显示合作公告，也不因在线/离线切换重复提醒已读合作。首页顶部保留入口；非首页前台恢复或冷启动通过原生弹窗提醒，可选择留在原页面或查看首页全文。合作卡片和按钮只跳转固定 `wxbd7dc59babb6d536` 正式版首页，服务包括课表、班车、校园卡余额、电费、学校公告与场地预约；未提供具体页面路径，不宣称直达功能页。公开 API 响应格式未变。
 - 分享链接冷启动直达非首页时使用 App 入口 path 启动公告检查，等待页面挂载后再提示（最多 20 次、100ms 间隔的本地检查，不重复请求网络）。进入后台取消等待，前后台轮次标识阻止过期请求显示旧公告；未能及时挂载时不阻塞页面，后续恢复/进入首页可再次检查。
 - 2026-10-08 合作公告进一步增加固定本地联合主视觉，图片路径计入合作已读版本，更新后提示一次。首页四个服务按钮都调用固定 HiNKU 首页跳转，原服务界面图片可展开查看，关闭公告时恢复收起。非首页原生提醒仍使用可读文字，不尝试在 `wx.showModal` 中嵌入图片；点「查看全文」进入首页图文公告。

@@ -27,7 +27,8 @@ test('only cold Home entry is eligible, consumed once; detail and share entries 
     assert.equal(gate.consume(), true)
     assert.equal(gate.consume(), false)
   }
-  for (const route of ['pages/guide-detail/index', 'pages/course-overview/index', 'pages/campus-map-3d/index']) {
+  // 旧的分享路径仍是注册页面（转发到分包），新的分包路径也要保持同样不触发。
+  for (const route of ['pages/guide-detail/index', 'pages/course-overview/index', 'pages/campus-map-3d/index', 'packages/campus-map/pages/campus-map-3d/index']) {
     const gate = createLaunchIntroGate()
     gate.launch({ path: route, query: { id: 'original' } })
     assert.equal(gate.consume(), false)
@@ -85,7 +86,7 @@ test('real App and Home lifecycle preserve data loading, theme, notices and warm
   t.mock.timers.enable({ apis: ['setTimeout'] })
   global.App = () => {}
   const { createApp } = require('../miniprogram/app')
-  const app = createApp({ getHome: async () => ({}) })
+  const app = createApp({ getMpAnnouncements: async () => ({ items: [] }) })
   global.getApp = () => app
   let captured, requests = 0
   global.Page = value => { captured = value }
@@ -105,7 +106,7 @@ test('real App and Home lifecycle preserve data loading, theme, notices and warm
   assert.equal(p.data.themeDark, true)
   assert.equal(p.data.introVisible, true)
   assert.ok(requests > 0, 'home requests start while intro is visible')
-  p.updateAnnouncement('新公告')
+  p.updateAnnouncement({ items: [{ id: 'a-new00001', title: '新公告', content: '', popup: true }] })
   assert.equal(p.data.announcementOpen, true, 'pending notice is preserved')
   p.skipIntro()
   assert.equal(p.data.introVisible, false)

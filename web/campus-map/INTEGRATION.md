@@ -5,9 +5,9 @@
 ## 代码与运行
 
 - `web/campus-map/` 是独立 Vite / TypeScript / Three.js 网页，不进入小程序运行目录。使用 Node 22.12+（本轮 Node 24.18.0），保留原锁文件。
-- `miniprogram/features/campus-map-3d/config.js` 持有统一入口开关 `enabled: true`、开发预览回退开关 `developEnabled: true` 和固定目标 `https://nkustudy.top/campus-map/`。`enabled:true` 时开发版、体验版和正式版均开放入口，不依赖环境信息读取；只有将统一开关关闭后才使用开发预览回退。源码开关变更必须随新小程序包交付，不会远程改变已发布版本。
-- 指南针“校园地图”进入 `pages/campus-map-select/index`，分别选择“腾讯地图”（cure 学长提供，二维平面与导航）或“2D / 3D 校园地图”（绅右同学提供，津南建筑导览）。原生地图内不再显示三维入口，原页面地址及旧分享兼容逻辑保留。原地图的 GCJ02 数字 marker、MiniSearch、本机常用/最近与网页的字符串 ID、模糊搜索、localStorage 相互独立。
-- `pages/campus-map-3d/index` 独立承载 web-view，地址固定添加 `embed=wechat`；失败移除组件，重试在下一次渲染创建组件。原生外壳遵循现有手动主题，网页沿用原包配色。
+- `miniprogram/packages/campus-map/features/campus-map-3d/config.js` 持有统一入口开关 `enabled: true`、开发预览回退开关 `developEnabled: true` 和固定目标 `https://nkustudy.top/campus-map/`。`enabled:true` 时开发版、体验版和正式版均开放入口，不依赖环境信息读取；只有将统一开关关闭后才使用开发预览回退。源码开关变更必须随新小程序包交付，不会远程改变已发布版本。
+- 小程序地图整体在分包 `miniprogram/packages/campus-map/`（2026-12-04 从主包拆出，主包上限 2MB）。指南针“校园地图”进入 `packages/campus-map/pages/campus-map-select/index`，分别选择“腾讯地图”（cure 学长提供，二维平面与导航）或“2D / 3D 校园地图”（绅右同学提供，津南建筑导览）。拆分前的 `pages/campus-map-select/index`、`pages/campus-map/index`、`pages/campus-map-3d/index` 只留转发页：旧分享卡片打开后带着参数转到分包页面，页面栈深度不变。原生地图内不再显示三维入口，原页面地址及旧分享兼容逻辑保留。原地图的 GCJ02 数字 marker、MiniSearch、本机常用/最近与网页的字符串 ID、模糊搜索、localStorage 相互独立。
+- `packages/campus-map/pages/campus-map-3d/index` 独立承载 web-view，地址固定添加 `embed=wechat`；失败移除组件，重试在下一次渲染创建组件。原生外壳遵循现有手动主题，网页沿用原包配色。
 - 从选择页正常返回或在错误页点击返回，使用 `navigateBack` 回到选择页；从旧原生入口进入则保留原地图状态；从分享独立启动时先 `redirectTo` 津南原地图，再由其 `onReady` 打开三维页，从而为系统返回按钮建立正确的上一页。错误页也可直接返回津南。
 - 地点 ID 白名单由网页目录生成，只复制 110 个 ID，不复制平面坐标。变更目录后执行 `node scripts/sync-place-ids.mjs --write`；普通检查仅比对白名单。
 - 分享优先解析微信提供的当前 `webViewUrl`，仅接受固定 HTTPS 来源及 `/campus-map/` 路径。未知 ID、畸形编码、重复参数、其他网页或无地点参数均分享全校视图；没有 `webViewUrl` 时回退入口 ID。复位后的 URL 已删除地点参数，不能回退旧地点。微信是否提供当前 URL 仍须用两个账号实测。

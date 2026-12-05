@@ -27,11 +27,12 @@ function environment(t, account = 1) {
 function instance(definition) {
   return { ...definition, data: structuredClone(definition.data), setData(patch, done) { Object.assign(this.data, patch); done?.() } }
 }
+// 以 packages/ 开头的名字是分包页面（校园地图），直接当作相对 miniprogram 的路径；其余仍是主包页面名。
 function page(name) {
   let definition
   const old = global.Page
   global.Page = value => { definition = value }
-  const path = require.resolve(`../miniprogram/pages/${name}/index`)
+  const path = require.resolve(`../miniprogram/${name.startsWith('packages/') ? name : `pages/${name}`}/index`)
   delete require.cache[path]
   const exported = require(path)
   global.Page = old
@@ -93,13 +94,13 @@ test('search only records deliberate searches, replays locally and clears on con
 
 test('map common places persist with campus/category filtering and selection survives removal', t => {
   environment(t)
-  const value = page('campus-map').page
+  const value = page('packages/campus-map/pages/campus-map').page
   value.onLoad()
   const place = value.data.places[0]
   value.selectById(place.markerId); value.toggleFavorite(); value.toggleDetail()
   assert.equal(value.data.selectedFavorite, true)
   assert.equal(value.data.detailExpanded, true)
-  const next = page('campus-map').page
+  const next = page('packages/campus-map/pages/campus-map').page
   next.onLoad(); next.changePlaceMode({ currentTarget: { dataset: { mode: 'favorites' } } })
   assert.deepEqual(next.data.places.map(x => x.markerId), [place.markerId])
   next.selectById(place.markerId); next.toggleFavorite()
@@ -113,12 +114,12 @@ test('map common places persist with campus/category filtering and selection sur
 test('map recent IDs are bounded, unique, valid and newest-first after remount', t => {
   const { storage } = environment(t)
   storage.set(local.KEYS.recent, { version: 1, items: [999999, -1, '1', null] })
-  const value = page('campus-map').page
+  const value = page('packages/campus-map/pages/campus-map').page
   value.onLoad(); assert.equal(value.data.recentIds.length, 0)
   const source = value.data.places.slice(0, 15)
   for (const place of source) value.selectById(place.markerId)
   value.selectById(source[14].markerId)
-  const next = page('campus-map').page
+  const next = page('packages/campus-map/pages/campus-map').page
   next.onLoad(); next.changePlaceMode({ currentTarget: { dataset: { mode: 'recent' } } })
   assert.equal(next.data.places.length, 12)
   assert.equal(next.data.places[0].markerId, source[14].markerId)
@@ -129,7 +130,7 @@ test('unavailable storage leaves search and map usable with an honest warning', 
   environment(t)
   global.wx.setStorageSync = () => { throw Error('quota') }
   assert.equal(local.recordHistory('南开', []).saved, false)
-  const value = page('campus-map').page
+  const value = page('packages/campus-map/pages/campus-map').page
   value.onLoad(); value.selectById(value.data.places[0].markerId); value.toggleFavorite()
   assert.ok(value.data.selected)
   assert.equal(value.data.selectedFavorite, true)

@@ -3,10 +3,11 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const auth = require('../miniprogram/utils/auth-session')
-const storage = require('../miniprogram/features/guide-assistant/storage')
-const settings = require('../miniprogram/features/guide-assistant/settings')
-const runtime = require('../miniprogram/features/guide-assistant/runtime')
-const authBridge = require('../miniprogram/features/guide-assistant/auth-bridge')
+// 指南针 AI 已拆到分包 packages/guide-assistant。
+const storage = require('../miniprogram/packages/guide-assistant/features/guide-assistant/storage')
+const settings = require('../miniprogram/packages/guide-assistant/features/guide-assistant/settings')
+const runtime = require('../miniprogram/packages/guide-assistant/features/guide-assistant/runtime')
+const authBridge = require('../miniprogram/packages/guide-assistant/features/guide-assistant/auth-bridge')
 const { publicApi } = require('../miniprogram/services/public-api')
 
 function harness(t) {
@@ -19,7 +20,7 @@ function harness(t) {
     onNetworkStatusChange() {}, offNetworkStatusChange() {}, showToast() {},
     request: options => calls.push(options) }
   global.Page = value => { definition = value }
-  const file = require.resolve('../miniprogram/pages/guide-assistant/index')
+  const file = require.resolve('../miniprogram/packages/guide-assistant/pages/guide-assistant/index')
   delete require.cache[file]; require(file); delete require.cache[file]
   global.Page = previousPage
   t.after(() => { global.wx = previous; global.Page = previousPage })

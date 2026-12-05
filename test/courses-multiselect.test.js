@@ -145,7 +145,8 @@ test('course catalog pagination loads once and later multi-select changes stay l
 })
 
 test('user-facing mini program copy no longer contains server wording', () => {
-  const roots = ['pages', 'components', 'utils']
+  // packages 是分包（校园地图、指南针 AI），其中的页面和主包页面遵守同一条用词规则。
+  const roots = ['pages', 'components', 'utils', 'packages']
   const files = []
   function walk(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {

@@ -354,7 +354,7 @@ test('guide home retains search, categories and PDF alongside its AI entry', asy
   installWx(t,{navigateTo(o){routes.push(o.url)},getNetworkType(){assert.fail('entry must not probe network')}})
   const page=createPage(guidesDefinition)
   page.openSearch();page.openHomeCategory({currentTarget:{dataset:{value:'study'}}});page.openDocuments()
-  page.openAssistant(); assert.equal(routes.pop(), '/pages/guide-assistant/index')
+  page.openAssistant(); assert.equal(routes.pop(), '/packages/guide-assistant/pages/guide-assistant/index')
   assert.equal(page.data.activeHomeCategory,'study')
   assert.deepEqual(routes,['/pages/guide-search/index?q=','/pages/guide-category/index?category=study','/pages/guide-documents/index'])
 })
@@ -366,7 +366,8 @@ test('guide home example opens a draft in the existing assistant without sending
   const question = page.data.assistantExamples[0]
   page.openAssistantExample({ currentTarget: { dataset: { question } } })
   page.openAssistantExample({ currentTarget: { dataset: { question: '未登记的问题' } } })
-  assert.deepEqual(routes, [`/pages/guide-assistant/index?question=${encodeURIComponent(question)}`])
+  // AI 问答页已搬进分包，指南首页直接跳分包路由（旧路径 pages/guide-assistant/index 只是转发页）。
+  assert.deepEqual(routes, [`/packages/guide-assistant/pages/guide-assistant/index?question=${encodeURIComponent(question)}`])
   const template = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guides/index.wxml'), 'utf8')
   assert.match(template, /<button class="assistant-feature" bindtap="openAssistant"/)
   assert.match(template, /学习与生活问题，问问指南针/)
@@ -765,8 +766,8 @@ test('learning compass categories and assistant actions use the shared icon owne
   ])
   const guideSource = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guides/index.js'), 'utf8')
   const detailTemplate = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-detail/index.wxml'), 'utf8')
-  const assistantTemplate = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxml'), 'utf8')
-  const assistantStyles = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/guide-assistant/index.wxss'), 'utf8')
+  const assistantTemplate = fs.readFileSync(path.join(projectRoot, 'miniprogram/packages/guide-assistant/pages/guide-assistant/index.wxml'), 'utf8')
+  const assistantStyles = fs.readFileSync(path.join(projectRoot, 'miniprogram/packages/guide-assistant/pages/guide-assistant/index.wxss'), 'utf8')
   const iconAssets = ['thumb-up.svg', 'thumb-up-active.svg', 'thumb-down.svg', 'thumb-down-active.svg']
   assert.match(guideSource, /TOPICS/)
   assert.doesNotMatch(guideSource, /GUIDE_PRESENTATION/)

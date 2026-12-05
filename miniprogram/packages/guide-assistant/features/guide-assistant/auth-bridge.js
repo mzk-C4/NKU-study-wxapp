@@ -1,5 +1,5 @@
-const { publicApi } = require('../../services/public-api')
-const authSession = require('../../utils/auth-session')
+const { publicApi } = require('../../../../services/public-api')
+const authSession = require('../../../../utils/auth-session')
 
 function getWechatLoginCode() {
   return new Promise((resolve, reject) => {

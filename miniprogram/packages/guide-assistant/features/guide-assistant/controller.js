@@ -2,7 +2,8 @@ const MAX_ROUNDS = 10
 const MAX_QUESTION_LENGTH = 1000
 const MAX_ANSWER_LENGTH = 12000
 const REFUSAL_REASONS = new Set(['INSUFFICIENT_EVIDENCE', 'SOURCE_CONFLICT', 'OUT_OF_SCOPE'])
-const { normalizeResponse } = require('./response')
+// response.js 同时被主包的 features/learning-compass/api.js 使用，所以留在主包；分包可以引用主包的 JS，反过来不行。
+const { normalizeResponse } = require('../../../../features/guide-assistant/response')
 
 function normalizeText(value, maximum = MAX_QUESTION_LENGTH) {
   const source = String(value == null ? '' : value)

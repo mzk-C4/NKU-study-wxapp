@@ -4,87 +4,87 @@ module.exports = {
     "teaching": {
       "label": "教学楼",
       "color": "#711A5F",
-      "markerIcon": "/assets/campus-map/markers/teaching.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/teaching.png"
     },
     "dormitory": {
       "label": "学生宿舍",
       "color": "#9F388A",
-      "markerIcon": "/assets/campus-map/markers/dormitory.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/dormitory.png"
     },
     "canteen": {
       "label": "食堂",
       "color": "#B851A4",
-      "markerIcon": "/assets/campus-map/markers/canteen.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/canteen.png"
     },
     "library": {
       "label": "图书馆",
       "color": "#57144A",
-      "markerIcon": "/assets/campus-map/markers/library.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/library.png"
     },
     "sports": {
       "label": "运动场馆",
       "color": "#C987BC",
-      "markerIcon": "/assets/campus-map/markers/sports.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/sports.png"
     },
     "admin": {
       "label": "行政楼",
       "color": "#711A5F",
-      "markerIcon": "/assets/campus-map/markers/admin.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/admin.png"
     },
     "gate": {
       "label": "校门",
       "color": "#9F388A",
-      "markerIcon": "/assets/campus-map/markers/gate.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/gate.png"
     },
     "hospital": {
       "label": "校医院",
       "color": "#B851A4",
-      "markerIcon": "/assets/campus-map/markers/hospital.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/hospital.png"
     },
     "theater": {
       "label": "剧场",
       "color": "#862773",
-      "markerIcon": "/assets/campus-map/markers/theater.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/theater.png"
     },
     "busstation": {
       "label": "校车站",
       "color": "#A9449A",
-      "markerIcon": "/assets/campus-map/markers/busstation.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/busstation.png"
     },
     "landmark": {
       "label": "地标建筑",
       "color": "#711A5F",
-      "markerIcon": "/assets/campus-map/markers/landmark.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/landmark.png"
     },
     "college": {
       "label": "学院楼",
       "color": "#862773",
-      "markerIcon": "/assets/campus-map/markers/college.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/college.png"
     },
     "food": {
       "label": "附近美食",
       "color": "#BE63B0",
-      "markerIcon": "/assets/campus-map/markers/food.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/food.png"
     },
     "shop": {
       "label": "商铺",
       "color": "#AE4A9E",
-      "markerIcon": "/assets/campus-map/markers/shop.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/shop.png"
     },
     "express": {
       "label": "快递点",
       "color": "#A03E92",
-      "markerIcon": "/assets/campus-map/markers/express.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/express.png"
     },
     "tool": {
       "label": "维修点",
       "color": "#862773",
-      "markerIcon": "/assets/campus-map/markers/tool.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/tool.png"
     },
     "transit": {
       "label": "轨道交通",
       "color": "#93317F",
-      "markerIcon": "/assets/campus-map/markers/transit.png"
+      "markerIcon": "/packages/campus-map/assets/campus-map/markers/transit.png"
     }
   },
   "campuses": {
@@ -120,7 +120,7 @@ module.exports = {
       "desc": "八里台校区标志性主楼，位于校园中轴线上，是南开大学的地标建筑。",
       "images": [
         {
-          "src": "/assets/campus-map/nankai-main-building.png",
+          "src": "/packages/campus-map/assets/campus-map/nankai-main-building.png",
           "caption": "南开大学主楼与周恩来总理塑像"
         }
       ],

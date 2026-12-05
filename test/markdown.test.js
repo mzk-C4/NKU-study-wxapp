@@ -106,3 +106,35 @@ test('normalizes nbsp entities and never turns unsafe links or HTML into rich co
   assert.match(unsafe, /&lt;img src=x onerror=alert\(1\)&gt;/)
   assert.equal(unsafe.includes('<img'), false)
 })
+
+test('renders images that stand alone on a line, only over https, when the caller allows images; other image syntax stays text', () => {
+  const source = [
+    '正文',
+    '![合作主视觉](https://resources.nkustudy.top/content/mp-announcements/a.png)',
+    '![图一](https://example.com/1.png) ![图二](https://example.com/2.png)',
+    '![内嵌](data:image/png;base64,iVBORw0KGgo=)',
+    '![明文](http://example.com/a.png)',
+    '行内 ![说明](https://example.com/inline.png) 图片不渲染',
+    '![带空格](https://example.com/a b.png)'
+  ].join('\n')
+  // 默认不渲染图片（见上一条测试）；首页公告等显式传 allowImages 才渲染。
+  assert.equal(parseMarkdown(source).some(block => block.type === 'image'), false)
+  const blocks = parseMarkdown(source, { allowImages: true })
+  assert.equal(blocks[0].type, 'paragraph')
+  assert.deepEqual(blocks[1], { id: 'block-1', type: 'image', src: 'https://resources.nkustudy.top/content/mp-announcements/a.png', alt: '合作主视觉' })
+  assert.deepEqual(blocks.slice(2, 4).map(block => [block.type, block.src]), [
+    ['image', 'https://example.com/1.png'], ['image', 'https://example.com/2.png']
+  ], '一行连写多张图片各成一块')
+  // data: 与 http 图片不当图片显示，也不把地址当文字显示：只留下图片的说明文字（与 main 的规则一致）。
+  assert.deepEqual(blocks.slice(4, 6).map(block => [block.type, block.runs.map(run => run.html).join('')]), [['paragraph', '内嵌'], ['paragraph', '明文']])
+  assert.equal(blocks.length, 8)
+  assert.equal(blocks.some(block => block.type === 'image' && !block.src.startsWith('https://')), false)
+  assert.equal(blocks[6].runs.map(run => run.html).join(''), '行内  图片不渲染', '行内图片不渲染，也不留下 ! 或链接')
+  assert.equal(blocks[6].runs.some(run => run.kind === 'link'), false)
+  assert.equal(blocks[7].runs.map(run => run.html).join(''), '![带空格](https://example.com/a b.png)', '地址带空格的不是图片语法，按普通文字原样显示')
+  // 列表和表格里的图片语法同样不渲染，其余文字照常。
+  const mixed = parseMarkdown('- ![图](https://example.com/a.png) 条目\n| ![图](https://example.com/a.png) | 说明 |\n| --- | --- |\n|单元格|内容|')
+  assert.equal(mixed[0].runs.map(run => run.html).join(''), ' 条目')
+  assert.equal(mixed[1].type, 'table')
+  assert.deepEqual(mixed[1].headers.map(cell => cell.runs.map(run => run.html).join('')), ['', '说明'])
+})

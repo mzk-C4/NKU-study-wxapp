@@ -97,7 +97,8 @@ test('page canvases share the pink-tinted light background and the dark backgrou
     ['pages/guides/index.wxss', '.guides-page'],
     ['features/learning-compass/catalog.wxss', '.catalog-page'],
     ['pages/guide-detail/index.wxss', '.detail-page'],
-    ['pages/campus-map/index.wxss', 'page']
+    ['pages/campus-map/index.wxss', 'page'],
+    ['packages/campus-map/pages/campus-map/index.wxss', 'page']
   ]
   for (const [file, selector] of canvases) {
     const start = read(file).indexOf(selector + ' {')

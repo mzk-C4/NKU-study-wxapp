@@ -1,4 +1,4 @@
-const authSession = require('../../utils/auth-session')
+const authSession = require('../../../../utils/auth-session')
 const { isMock } = require('./settings')
 const PREFIX = 'nkustudy_guide_assistant_v2:'
 

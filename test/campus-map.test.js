@@ -3,11 +3,13 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
-const { buildings, campuses, categories } = require('../miniprogram/features/campus-map/data')
+const { buildings, campuses, categories } = require('../miniprogram/packages/campus-map/features/campus-map/data')
+// 地图已拆到分包 packages/campus-map：页面、数据、图标和主楼配图都在分包目录里，不进主包。
+const MAP_PAGE = '../miniprogram/packages/campus-map/pages/campus-map/index'
 function page() {
   let definition
   global.Page = value => { definition = value }
-  const modulePath = require.resolve('../miniprogram/pages/campus-map/index')
+  const modulePath = require.resolve(MAP_PAGE)
   delete require.cache[modulePath]
   require(modulePath)
   delete global.Page
@@ -93,7 +95,7 @@ test('map boots with the mini-program JS-only module loader, including source at
     }, { filename: target })
     return module.exports
   }
-  load(path.resolve(__dirname, '../miniprogram/pages/campus-map/index'))
+  load(path.resolve(__dirname, MAP_PAGE))
   const instance = { ...definition, data: definition.data, setData(patch) { Object.assign(this.data, patch) } }
   instance.onLoad()
   assert.equal(instance.data.places.length, 42)
@@ -104,10 +106,12 @@ test('map boots with the mini-program JS-only module loader, including source at
   assert.equal(instance.data.markers[0].id, buildings.find(place => place.id === 'n_library_01').markerId)
 })
 
-test('category assets exist, IDs stay compatible, and unused categories are hidden', () => {
+test('category assets live inside the subpackage, IDs stay compatible, and unused categories are hidden', () => {
   const registry = require('../scripts/campus-map-source.json').markerIds
   for (const place of buildings) {
     assert.equal(place.markerId, registry[place.id])
+    // 分包资源只能由分包页面使用：图标路径必须指向 packages/campus-map 下的文件。
+    assert.match(categories[place.category].markerIcon, /^\/packages\/campus-map\/assets\/campus-map\/markers\/[a-z]+\.png$/)
     const file = path.join(__dirname, '../miniprogram', categories[place.category].markerIcon)
     assert.equal(fs.readFileSync(file).subarray(1, 4).toString(), 'PNG')
   }
@@ -181,8 +185,8 @@ test('article copying and multi-image preview use only the selected place data',
     copied.fail(); assert.match(toast.title, /复制失败/)
     instance.previewImage({ currentTarget: { dataset: { src: instance.data.selected.images[0].src } } })
     assert.equal(preview.urls.length, 1)
-    instance.data.selected.images.push({ src: '/assets/campus-map/extra-test.png', caption: '第二张' })
-    instance.previewImage({ currentTarget: { dataset: { src: '/assets/campus-map/extra-test.png' } } })
+    instance.data.selected.images.push({ src: '/packages/campus-map/assets/campus-map/extra-test.png', caption: '第二张' })
+    instance.previewImage({ currentTarget: { dataset: { src: '/packages/campus-map/assets/campus-map/extra-test.png' } } })
     assert.equal(preview.urls.length, 2)
     instance.data.selected.images.pop()
     instance.data.selected = { ...instance.data.selected, article: 'https://example.com/unsafe' }
@@ -228,6 +232,7 @@ test('sync validates coordinates, duplicate IDs, image mappings, article origin 
   assert.throws(() => adapt(upstreamFixture([place], '<script>alert(1)</script>'), config), /Unsafe SVG/)
   const adapted = adapt(upstreamFixture([{ ...place, photos: ['/map/pic/nankai-main-building.png'], article: '/pages/BalitaiCampus/#主楼' }]), config)
   assert.equal(adapted.data.buildings[0].images[0].caption, '南开大学主楼与周恩来总理塑像')
+  assert.match(adapted.data.buildings[0].images[0].src, /^\/packages\/campus-map\/assets\/campus-map\//)
 })
 
 test('sync preserves and validates optional aliases for future upstream search data', () => {

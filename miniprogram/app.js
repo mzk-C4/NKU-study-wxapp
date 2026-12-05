@@ -1,5 +1,5 @@
 const { publicApi } = require('./services/public-api')
-const { homeAnnouncementView, announcementText, createAnnouncementReader } = require('./features/home-announcement')
+const { homeAnnouncementView, announcementText, createAnnouncementReader, createAnnouncementLoader } = require('./features/home-announcement')
 const { createLaunchIntroGate } = require('./features/launch-intro')
 
 function createApp(api = publicApi) {
@@ -27,11 +27,10 @@ function createApp(api = publicApi) {
       const entry = current() || String(options.path || '').replace(/^\//, '')
       if (!entry || entry === 'pages/home/index' || this.noticeModal) return
       try {
-        const home = await api.getHome()
-        if (!this.noticeForeground || this.noticeEpoch !== epoch) return
+        // 加载器自己处理失败（退回本机缓存），这里不会再因为接口缺失或断网走到 catch。
         this.noticeReader = this.noticeReader || createAnnouncementReader(wx)
-        const notice = homeAnnouncementView(home.announcement)
-        this.presentNoticeWhenReady(notice, epoch, 0)
+        this.noticeLoader = this.noticeLoader || createAnnouncementLoader(api, wx)
+        this.presentNoticeWhenReady(homeAnnouncementView(await this.noticeLoader.load()), epoch, 0)
       } catch (_) {
         if (!this.noticeForeground || this.noticeEpoch !== epoch) return
         this.noticeReader = this.noticeReader || createAnnouncementReader(wx)
@@ -54,6 +53,7 @@ function createApp(api = publicApi) {
       this.noticeModal = true
       try {
         wx.showModal({
+          // 只能显示纯文字：带上要弹出的那条公告的标题和正文（图片、表格只留文字）。
           title: 'NKUStudy 新公告', content: announcementText(notice).slice(0, 1200),
           confirmText: '查看全文', cancelText: '知道了',
           success: result => {

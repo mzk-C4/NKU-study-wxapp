@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const { buildResourceReference, sendDeadLinkReport } = require('../miniprogram/utils/resource-report')
-const { showDownloadFailure, downloadResource, validDownloadUrl } = require('../miniprogram/utils/resource-download')
+const { showDownloadFailure, downloadResource, validDownloadUrl, copyDownloadLink } = require('../miniprogram/utils/resource-download')
 
 test('dead-link report keeps a concise resource reference and rejects non-2xx responses', async () => {
   const originalWx = global.wx
@@ -223,6 +223,135 @@ test('extension is normalized or inferred before opening supported office docume
     assert.equal(await pending, true)
   }
   assert.deepEqual(calls.documents.map(item => item.fileType), ['pptx', 'docx'])
+})
+
+const tick = () => new Promise(resolve => setImmediate(resolve))
+const signedUrl = `https://resources.nkustudy.top/resources/test.pdf?nk_exp=1764723900&nk_sig=${'a'.repeat(64)}`
+const campusRequired = () => Object.assign(new Error('文件下载仅限校园网环境，请连接校园网后再试。'), { statusCode: 403, code: 'CAMPUS_NETWORK_REQUIRED' })
+
+test('a download asks for a fresh link first and downloads from that link, not from the public URL', async t => {
+  const calls = mockDownload(t)
+  const asked = []
+  const options = { resolveDownloadUrl: async resource => { asked.push(resource.download_url); return { url: signedUrl, expires_in_seconds: 600, available: true } } }
+  const pending = downloadResource(sample, options)
+  assert.equal(calls.downloads.length, 0, 'nothing is downloaded before the link arrives')
+  assert.equal(calls.loading[0].title, '正在获取链接')
+  await tick()
+  assert.deepEqual(asked, [sample.download_url])
+  assert.equal(calls.downloads[0].url, signedUrl)
+  assert.equal(calls.loading.at(-1).title, '正在下载')
+  calls.downloads[0].success({ statusCode: 200, tempFilePath: '/tmp/pdf' })
+  assert.equal(await pending, true)
+  assert.equal(calls.documents[0].filePath, '/tmp/pdf')
+})
+
+test('off-campus answers explain the campus-network requirement and release the download lock', async t => {
+  const calls = mockDownload(t)
+  let attempts = 0
+  const options = { resolveDownloadUrl: async () => { attempts += 1; throw campusRequired() } }
+  assert.equal(await downloadResource(sample, options), false)
+  assert.equal(calls.downloads.length, 0)
+  assert.equal(calls.hidden, 1)
+  assert.equal(calls.modals.length, 1)
+  assert.equal(calls.modals[0].title, '仅校园网可以下载')
+  assert.match(calls.modals[0].content, /文件下载仅限校园网环境/)
+  assert.match(calls.modals[0].content, /连接校园网后重试/)
+  assert.equal(calls.modals[0].showCancel, false)
+  calls.modals[0].success({ confirm: true })
+  await tick()
+  assert.equal(attempts, 2, 'the lock was released, so the user can try again')
+  assert.equal(calls.modals.length, 2)
+})
+
+test('other link failures use the retry dialog, and a retry fetches a new link', async t => {
+  const calls = mockDownload(t)
+  let attempts = 0
+  const options = {
+    onReport() { calls.reported = true },
+    resolveDownloadUrl: async () => {
+      attempts += 1
+      if (attempts === 1) throw Object.assign(new Error('网络连接失败，请检查网络后重试。'), { code: 'NETWORK_ERROR' })
+      if (attempts === 2) throw Object.assign(new Error('文件不存在。'), { statusCode: 404, code: 'RESOURCE_NOT_FOUND' })
+      if (attempts === 3) throw Object.assign(new Error('请求过于频繁。'), { statusCode: 429 })
+      return { url: signedUrl }
+    }
+  }
+  assert.equal(await downloadResource(sample, options), false)
+  assert.equal(calls.modals[0].title, '下载失败')
+  assert.match(calls.modals[0].content, /没能获取下载链接：网络连接失败/)
+  assert.equal(calls.modals[0].cancelText, '更多操作')
+  calls.modals[0].success({ confirm: true })
+  await tick()
+  assert.match(calls.modals[1].content, /没能获取下载链接：文件不存在。/)
+  calls.modals[1].success({ confirm: true })
+  await tick()
+  assert.equal(calls.modals[2].title, '操作太频繁')
+  assert.match(calls.modals[2].content, /请求过于频繁/)
+  calls.modals[2].success({ confirm: true })
+  await tick()
+  assert.equal(attempts, 4)
+  assert.equal(calls.downloads.length, 1)
+  assert.equal(calls.downloads[0].url, signedUrl)
+  calls.downloads[0].success({ statusCode: 403, tempFilePath: '/tmp/html' })
+  await tick()
+  // 下载本身失败时仍可反馈失效。
+  assert.equal(calls.modals.at(-1).title, '下载失败')
+  global.wx.showActionSheet = options => { options.success({ tapIndex: 1 }) }
+  calls.modals.at(-1).success({ cancel: true })
+  assert.equal(calls.reported, true)
+})
+
+test('copy actions prefer the temporary link and fall back to the public URL with an explanation', async t => {
+  const calls = mockDownload(t)
+  assert.equal(await copyDownloadLink(sample, { resolveDownloadUrl: async () => ({ url: signedUrl }) }), true)
+  assert.deepEqual(calls.copied, [signedUrl])
+  assert.equal(calls.modals[0].title, '下载链接已复制')
+  assert.match(calls.modals[0].content, /10 分钟内有效/)
+
+  assert.equal(await copyDownloadLink(sample, { resolveDownloadUrl: async () => { throw campusRequired() } }), false)
+  assert.equal(calls.copied[1], sample.download_url)
+  assert.equal(calls.modals[1].title, '已复制原始链接')
+  assert.match(calls.modals[1].content, /需要校园网/)
+
+  // 服务器给出的地址不在资源域名下：不采用，退回公开直链。
+  assert.equal(await copyDownloadLink(sample, { resolveDownloadUrl: async () => ({ url: 'https://evil.example/a.pdf' }) }), true)
+  assert.equal(calls.copied[2], sample.download_url)
+})
+
+test('the resource detail page exchanges links through the adapter and hands the exchanger to downloads', async t => {
+  const calls = mockDownload(t)
+  const toasts = []
+  global.wx.showToast = options => { toasts.push(options.title) }
+  const publicApi = require('../miniprogram/services/public-api')
+  const original = publicApi.getDownloadUrl
+  const asked = []
+  publicApi.getDownloadUrl = async (courseUid, downloadUrl) => { asked.push({ courseUid, downloadUrl }); return { url: signedUrl } }
+  t.after(() => { publicApi.getDownloadUrl = original })
+  const page = loadResourcePage(t, 'resource-detail')
+  page.data.courseId = 'course-id'
+  page.data.resource = { ...sample, course_id: 'course-id' }
+  await page.copyLink()
+  assert.deepEqual(asked, [{ courseUid: 'course-id', downloadUrl: sample.download_url }])
+  assert.equal(calls.copied[0], signedUrl)
+  assert.match(toasts.at(-1), /10 分钟内有效/)
+
+  // 列表项没带课程编号时，用页面路由里的课程编号。
+  page.data.resource = { ...sample, course_id: '' }
+  await page.copyLink()
+  assert.equal(asked[1].courseUid, 'course-id')
+  assert.equal(calls.copied[1], signedUrl)
+
+  // 换不到临时链接：退回原始链接并如实提示。
+  publicApi.getDownloadUrl = async () => { throw campusRequired() }
+  await page.copyLink()
+  assert.equal(calls.copied[2], sample.download_url)
+  assert.equal(toasts.at(-1), '已复制原始链接')
+
+  // 下载按钮把换取函数交给下载工具。
+  publicApi.getDownloadUrl = async () => ({ url: signedUrl })
+  page.download()
+  await tick()
+  assert.equal(calls.downloads[0].url, signedUrl)
 })
 
 test('course pages expose share cards that return to course overview', () => {

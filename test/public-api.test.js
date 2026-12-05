@@ -322,3 +322,54 @@ test('mini-program no longer exposes donation data or payment APIs', () => {
   assert.equal(api.createDonateOrder, undefined)
   assert.deepEqual(calls, [])
 })
+
+test('download links are exchanged with the course id and the original public URL', async () => {
+  const calls = []
+  const publicUrl = 'https://resources.nkustudy.top/resources/%E8%AF%95%E9%A2%98%20%E4%B8%80.pdf'
+  const signedUrl = `${publicUrl}?nk_exp=1764723900&nk_sig=${'a'.repeat(64)}`
+  const api = publicApi.createPublicApi({
+    async get(path, data, options) { calls.push({ path, data, options }); return { url: signedUrl, expiresInSeconds: 600 } }
+  })
+  const link = await api.getDownloadUrl('course id/中文', publicUrl)
+  // path 原样传公开直链（保留它自己的百分号编码），放进查询参数时由 wx.request 整体编码一次。
+  assert.deepEqual(calls, [{ path: '/resources/download-url', data: { course: 'course id/中文', path: publicUrl }, options: { timeout: 10000 } }])
+  assert.deepEqual(link, { url: signedUrl, expires_in_seconds: 600, unrestricted: false, available: true })
+
+  // 服务器未开启限制：原样返回公开直链。
+  assert.deepEqual(publicApi.mapDownloadUrl({ url: publicUrl, unrestricted: true }), { url: publicUrl, expires_in_seconds: 0, unrestricted: true, available: true })
+  // 不在资源域名下的地址不采用。
+  assert.equal(publicApi.mapDownloadUrl({ url: 'https://evil.example/a.pdf', expiresInSeconds: 600 }).available, false)
+  assert.deepEqual(publicApi.mapDownloadUrl(null), { url: '', expires_in_seconds: 0, unrestricted: false, available: false })
+})
+
+test('campus-network refusals and other download-link errors keep the server status, code and message', async () => {
+  const originalWx = global.wx
+  const requests = []
+  const signedUrl = `https://resources.nkustudy.top/resources/test.pdf?nk_exp=1&nk_sig=${'b'.repeat(64)}`
+  const replies = {
+    ok: { statusCode: 200, data: { code: 0, data: { url: signedUrl, expiresInSeconds: 600 } } },
+    campus: { statusCode: 403, data: { code: 'CAMPUS_NETWORK_REQUIRED', message: '文件下载仅限校园网环境，请连接校园网后再试。' } },
+    missing: { statusCode: 404, data: { code: 'RESOURCE_NOT_FOUND', message: '文件不存在。' } },
+    busy: { statusCode: 429, data: { code: 'DOWNLOAD_URL_RATE_LIMITED', message: '下载链接请求过于频繁，请稍后再试。' } }
+  }
+  let reply = replies.ok
+  global.wx = { request(options) { requests.push(options); options.success(reply) } }
+  try {
+    const request = require('../miniprogram/utils/request')
+    const api = publicApi.createPublicApi(request)
+    const link = await api.getDownloadUrl('course-id', 'https://resources.nkustudy.top/resources/test.pdf')
+    assert.equal(link.url, signedUrl)
+    assert.equal(requests[0].url, `${require('../miniprogram/config').apiBaseUrl}/resources/download-url`)
+    assert.deepEqual(requests[0].data, { course: 'course-id', path: 'https://resources.nkustudy.top/resources/test.pdf' }, '查询参数以对象交给 wx.request，不在小程序里自己拼接编码')
+    assert.equal(requests[0].timeout, 10000)
+    assert.equal(requests[0].header.authorization, undefined, '公开接口不带登录态')
+    reply = replies.campus
+    await assert.rejects(api.getDownloadUrl('course-id', 'x'), error => error.statusCode === 403 && error.code === 'CAMPUS_NETWORK_REQUIRED' && error.message === '文件下载仅限校园网环境，请连接校园网后再试。')
+    reply = replies.missing
+    await assert.rejects(api.getDownloadUrl('course-id', 'x'), error => error.statusCode === 404 && error.message === '文件不存在。')
+    reply = replies.busy
+    await assert.rejects(api.getDownloadUrl('course-id', 'x'), error => error.statusCode === 429 && error.message === '下载链接请求过于频繁，请稍后再试。')
+  } finally {
+    global.wx = originalWx
+  }
+})

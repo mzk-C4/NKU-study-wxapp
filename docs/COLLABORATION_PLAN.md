@@ -18,6 +18,12 @@
 >
 > 列表任务补充基准：2026-10-12（资料库/课评调整及统一浅粉紫底色已纳入本次 Git 交付，原 99 项专项证据保留，本次全量与 CI 均通过。底部原图标及写评价按钮保留；浏览量与评价标签只预留真实数据条件展示，不将 Git/CI 交付等同于本轮原生模拟器、真机或微信上传验收。）
 >
+> 下载链接补充基准：2026-12-04（课程资料下载改为先经 `/resources/download-url` 换取 10 分钟有效的临时链接；已随公告与分包改动一起提交到本地分支 `feat/mp-announcements-subpackages`（未推送），当前全量 407 项本地测试通过；主站已于当晚上线该接口（关闭模式，不拦截），小程序侧对主站的适配已用已提交的代码在电脑上核对通过；开发者工具、真机、体验版仍未验证，网站侧的下载限制尚未生效。详见下方 2026-12-04 专节。）
+>
+> 包体补充基准：2026-12-04（已把校园地图、指南针 AI 问答拆成两个分包，主包源码由 2282KB 降到 1708KB，此前另删除无引用图片约 430KB；真机调试的 4M 上限只在本机私有配置里。已提交到本地分支 `feat/mp-announcements-subpackages`（未推送），本地 407 项测试通过；开发者工具包体口径、真机分包加载与上传仍未验证。网站侧 Worker 已挂到 `resources.nkustudy.top`，当前为观测模式。详见下方 2026-12-04 分包专节。）
+>
+> 公告补充基准：2026-12-04（小程序公告改为读取网站后台「内容管理 → 小程序公告」保存的内容，接口 `GET /api/v1/mp/announcements`；网站侧已提交到网站仓库分支 `staging/ui-seo`（`f432490`）、尚未部署，小程序侧已接入并提交到本地分支 `feat/mp-announcements-subpackages`（未推送）。主站上线该接口之前，小程序新版本不显示公告。HiNKU 公告要用的两张图已按原字节上传并校验。详见下方 2026-12-04 公告专节。）
+>
 > 当前小程序公开契约摘要：[`docs/API.md`](./API.md)
 >
 > 搜索与指南生产 API 历史缺口交接：[`docs/SYK_API_HANDOFF.md`](./SYK_API_HANDOFF.md)（新版正式契约已回交，当前事实以生产 owner 最新 API 文档和本文件为准）
@@ -27,6 +33,98 @@
 > 页面参考：`design/mini-program-ui/index.html`
 
 ## 零、当前交接快照与同步机制
+
+### 2026-12-05 分支已与 GitHub main 同步（合并 main 的 6 个提交）
+
+- 负责人授权同步（“小程序分支同步再检查一下校园网拦截是否正常，正常进行同步”）。同步前先复查校园网下载限制：在测试站做下载演练 14 项全部通过（临时开启拦截，确认站外与无签名链接被拒、签名链接可下载，然后恢复为关闭模式）。
+- 在 `feat/mp-announcements-subpackages`（`b2d24bb`）上合并 `origin/main`（`cd11d58`，mzk-C4 2026-10-30 至 11-24 的 6 个提交），合并后推送同名分支。`main` 没有改动，没有创建 PR，没有上传体验版。上一节里“GitHub main 另有本地没有的 6 个提交”自本节起已处理；下方各节里的“未推送”是当时的记录，自本节起以本节为准。
+- 13 个冲突逐个按两边的意图处理，没有机械取一边：
+  - 指南针 AI 问答页：`main` 在原位置改了页面，本分支已把整页搬进分包。原位置保留转发页；分包里的页面用 `main` 的最新内容，主包工具的相对路径按搬迁规则加深两级。
+  - `features/guide-assistant/response.js`：`main` 新增，git 因目录改名把它放进了分包。主包不能引用分包的 JS，所以留在主包原位置，分包的 controller 改为引用主包路径。
+  - Markdown：保留 `main` 的 `allowImages` 开关（默认不渲染图片）；首页公告显式打开，打开后独占一行的 https 图片按本分支的规则成为 `image` 块，http、`data:` 等地址退回成一段说明文字（`main` 的处理）。
+  - 首页模板与静态检查脚本：取本分支（公告读取网站后台、分包页面纳入检查；`main` 在首页模板这块只改了一张截图的文件名）。
+  - 测试与脚本清单：`test/theme.test.js` 取 `main` 的写法（两边逻辑等价）；`test/home-community.test.js` 的 require 取并集；`package.json` 的 `test:search-guide` 取并集（含 `main` 新增的 cpp-notes、cpp-preview 与本分支的 subpackages）。
+  - 文档：`README.md`「当前源码更新」按时间从新到旧（12-04 三条在前，接 11-17 三条与历史记录）；`docs/API.md` 的 `/home` 一行合并两边的描述，其余按行级三方合并；本文件顶部说明取本分支、小节按时间从新到旧。
+- 合并后才暴露并已修正的问题：`miniprogram/utils/markdown.js` 行级合并后残留三行（静态检查报 `Illegal continue statement`）已删除；分包 controller 里的 `require('./response')` 路径不存在，改为引用主包的 `features/guide-assistant/response`；4 个测试因页面搬进分包或 `allowImages` 规则而过期，已按新位置、新规则更新（`test/guide-assistant.test.js`、`test/guide-pages.test.js`、`test/markdown.test.js`、`test/home-community.test.js`）。
+- 结果：`test:contract` 40、`test:pages` 145、`test:search-guide` 124、`test:content` 51、`test:learning-compass` 92，合计 452 项全部通过（合并前本分支 407 项）；`check:miniprogram` 静态检查通过（主包 29 个页面、2 个分包共 4 个页面；主包源码 1367.4KiB、campus-map 451.9KiB、guide-assistant 147.0KiB）。校园网下载链路（`/resources/download-url` → 资料详情页换取临时链接）在合并后保持接通，相关测试仍在。
+- 仍未做：开发者工具、真机、体验版上传均未验证；没有建 PR（`main` 受保护，合并方式由负责人决定）。
+### 2026-12-05 分支已推送；GitHub main 另有本地没有的 6 个提交
+
+- 负责人授权推送（“推送两个仓库。进行推送”）。本地分支 `feat/mp-announcements-subpackages`（`939b9b4`，自 `main` 8e2608b 切出，含 2 个提交）已推送到 GitHub 同名新分支并建立跟踪；`main` 没有改动，没有创建 PR，没有上传体验版。下方各节里的“未推送”是当时的记录，自本节起以本节为准。
+- 推送前 `git fetch` 时发现：GitHub `main` 已前进到 `cd11d58`，比本地 `main`（8e2608b）多 6 个提交（2026-10-30 至 11-24，作者 mzk-C4：课程与指南体验更新等，94 个文件，+4172/−2149）。本地仓库此前没有获取过这些提交，本分支也不包含它们。
+- 合并预估（`git merge-tree`，没有改动工作区）：与 `origin/main` 合并约有 10 个文件冲突——`docs/API.md`、`docs/COLLABORATION_PLAN.md`、`package.json`、`scripts/check-miniprogram.js`、`miniprogram/pages/guide-assistant/index.{js,wxml,wxss}`（本分支已改成转发页，`origin/main` 在原位置继续修改）、`miniprogram/pages/home/index.wxml`、`miniprogram/utils/markdown.js`、`test/home-community.test.js`、`test/theme.test.js`；另有 `miniprogram/features/guide-assistant/response.js` 在 `origin/main` 新增于本分支已移入分包的目录里。其余重叠文件可以自动合并。
+- 影响：从本分支构建的体验版不包含 `origin/main` 那 6 个提交的内容；向 `main` 提 PR 之前需要先同步 `origin/main` 并解决上述冲突（指南针 AI 问答页要把 `origin/main` 的改动搬到分包路径下），再跑全量测试。本次没有做同步，等负责人决定由谁做、何时做。
+- 本次只补充本节说明，没有修改小程序源码、测试或配置；文档改动不涉及代码，未运行 `npm test`。
+
+### 2026-12-04 主站上线下载链接接口（关闭模式），可以真机测试了
+
+- 主站 `nkustudy.top` 于 2026-12-04 23:33（北京时间）上线 `GET /api/v1/resources/download-url` 与 `GET /api/v1/network/access`，模式为关闭：`download-url` 返回列表里的公开直链并带 `unrestricted: true`，谁都不拦截。网站侧没有配置签名，Worker 仍是观测模式。
+- 契约核对（本机，用本分支已提交的 `services/public-api.js` 直接请求主站）：`getDownloadUrl` 得到 `{url: 公开直链, expires_in_seconds: 0, unrestricted: true, available: true}`；路径不属于该课程时抛出 `404 RESOURCE_NOT_FOUND`。主站切换前后 20 个既有接口与页面逐字节相同（网站侧的发布记录、备份位置与回滚方法在它仓库 `docs/DEPLOYMENT.md` 的 2026-12-04 一节）。
+- 最省事的真机验收（负责人）：开发者工具切到分支 `feat/mp-announcements-subpackages` →「真机调试」→ 资料库进入任一课程 → 点一份资料的「下载并打开」。预期：直接下载并打开；调试器 Network 里先出现 `/api/v1/resources/download-url`（200，`unrestricted: true`），再出现对 `resources.nkustudy.top` 的下载。首页此时不弹公告（主站还没有 `mp/announcements` 接口，是已知的发布顺序问题，不是故障）。
+- 仍未验证：开发者工具编译、真机分包加载与下载、体验版、上传；限制生效后的 403 分支只能等主站开启限制后再测。
+
+### 2026-12-04 提交：公告、分包、下载链接与图片清理（本地分支，未推送）
+
+- 负责人授权提交（“均提交”）。`main` 受保护，本次改动提交到新建的本地分支 `feat/mp-announcements-subpackages`（自 `main` 8e2608b 切出），没有推送、没有上传体验版。下方各节里的“工作区改动、未提交”“没有创建分支、暂存、提交”是当时的记录，自本节起以本节为准。
+- 提交内容：(1) 课程资料下载先经 `/resources/download-url` 换取临时链接；(2) 校园地图、指南针 AI 问答拆成两个分包，旧路径留转发页；(3) 小程序公告改为读取网站后台「内容管理 → 小程序公告」，正文支持独占一行的 https 图片；(4) 删除无代码引用的 9 张图片（此前 6 张约 430KB，本次 3 张约 276KB）；相关测试、脚本与文档。
+- 图片上传（负责人授权“你上传即可”）：HiNKU 公告的两张图按原字节上传到对象存储 `content/mp-announcements/`，命名与请求头和后台「插入图片」一致（`image/jpeg`、`Cache-Control: public, max-age=604800`）。合作主视觉 `https://resources.nkustudy.top/content/mp-announcements/20261204-717fdb342b75.jpg`（101,271 字节，SHA-256 `f0656032…941781`）；内测群二维码 `https://resources.nkustudy.top/content/mp-announcements/20261204-fd8583843205.jpg`（220,323 字节，SHA-256 `7b58f700…4f2c2`）。服务器上经对象存储接口与公开网址各校验一次，本机再下载比对，三处都与仓库里的原文件逐字节相同。
+- 图片删除（负责人授权“传完了删了吧”，在上传校验通过之后）：逐个删除 `miniprogram/assets/home/nkustudy-hinku-cooperation.jpg`、`hinku-preview.png`、`hinku-logo.png`。删除前再次检索，三者只剩文档里的历史记载；`beta-group.jpg` 仍被首页轮播和内测群页使用，保留。需要原图时从本次提交之前的 Git 历史取回。
+- PASS：`npm test` 退出码 0（40/132/113/50/72，共 407/407）；`node scripts/check-miniprogram.js` 输出「主包 30 个页面，2 个分包共 4 个页面，5 个 Tab」；`python scripts/check-wxml.py` 43 文件 0 错误。
+- 网站侧对应提交：网站仓库分支 `staging/ui-seo` 的 `f432490`（小程序公告后台与公开接口），已部署到预览环境并做了接口级自检（13 项通过：保存带两张图的公告、公开接口读取、用本分支的客户端代码渲染出图片块、草稿不外露、base64 与过期 revision 被拒、恢复原状）；主站还没有这个接口。HiNKU 公告条目本身还没有创建，等负责人在预览后台新建。
+- BLOCKED（未验证，与下方各节相同）：微信开发者工具编译、真机、体验版、上传；`scripts/verify-pages.js`、`devtools:*`、`scripts/release-preflight.js`、`scripts/audit-download-links.mjs` 均未运行。
+
+### 2026-12-04 课程资料下载改为先换取临时链接（工作区改动，未提交）
+
+- 背景：网站侧决定把课程资料下载限制为校园网，并采用「本站域名转发」——`resources.nkustudy.top` 前增加 Cloudflare Worker，课程文件必须带网站签发的 10 分钟有效链接；指南原件（`guide-sources/`）与头像不在限制范围内。用户于 2026-12-04 同意该方案，并沿用此前分工：小程序由维护方修改，体验版由负责人上传。
+- 契约：新增 `GET /resources/download-url`（见 [`docs/API.md`](./API.md)「资源下载」）。已对照网站仓库 `docs/API.md` 与预览环境 `new.nkustudy.top` 的真实响应：成功 `{code:0,data:{url,expiresInSeconds:600}}`，不在校园网时 `403 {code:"CAMPUS_NETWORK_REQUIRED",message}`。
+- 改动文件：`miniprogram/services/public-api.js`（`getDownloadUrl`、`mapDownloadUrl`）；`miniprogram/utils/resource-download.js`（每次下载与重试都先换取链接，403、429 单独提示，复制链接时优先复制临时链接）；`miniprogram/pages/resource-detail/index.js`（详情页传入换取函数）；`test/resource-actions.test.js`、`test/public-api.test.js`（新增 7 项）；`docs/API.md` 与本文件。
+- PASS：直接用 `node --test` 跑五个测试组 36/130/108/49/72，共 395/395（此前基线 388）；`node scripts/check-miniprogram.js` 30 页面/5 Tab；`python scripts/check-wxml.py` 39 文件 0 错误。未运行 `npm test` 包装脚本。
+- SKIP：`scripts/verify-pages.js` 需要开发者工具的自动化端口（127.0.0.1:9421），本机未开启，连接失败后中断，不计作通过。BLOCKED：开发者工具、真机、体验版、生产环境均未验证；`scripts/release-preflight.js` 与 `scripts/audit-download-links.mjs` 会访问网络，未运行。
+- 没有创建分支、暂存、提交、推送或上传。改动留在工作区，等负责人审阅后决定提交方式（`main` 受保护）。
+- 最省事的验收：开发者工具打开项目 → 资料库进入任一课程 → 点一份资料的「下载并打开」。网站尚未开启限制时应直接下载并打开，网络面板里先出现 `/api/v1/resources/download-url`；换到手机流量（非校园网）测试时，应看到「仅校园网可以下载」且不发起下载（前提是网站已开启限制）。体验版需在校园网内实测一次下载。
+- 依赖与剩余风险：网站侧 Worker 尚未挂到 `resources.nkustudy.top`。小程序在网站开启限制前发布即可；旧版本小程序在限制生效后会下载失败（收到 403 页面），需要引导升级。`scripts/audit-download-links.mjs` 按「不含查询串」筛选地址，今后如需审计临时链接要单独处理。
+
+### 2026-12-04 小程序公告改为网站后台配置（工作区改动，未提交）
+
+- 需求（用户 2026-12-04 确认）：小程序公告不再写死，改由网站后台配置，与网站公告内容相互独立；正文可插图，图片用网址不用 base64。网站侧新增独立模块「内容管理 → 小程序公告」（数据文件 `mp-announcements.json`）和公开接口 `GET /api/v1/mp/announcements`；网站仓库（分支 `staging/ui-seo`）已实现并通过相关测试，但未提交、未部署。
+- 客户端改动：`services/public-api.js` 新增 `getMpAnnouncements`；`features/home-announcement.js` 重写为读取远程列表（删除写死的 HiNKU 合作公告、内测群二维码说明，也不再展示 `/home` 的 `announcement` 文本）；`utils/markdown.js` 把「独占一行的 https 图片」解析成 image 块，行内图片和 `data:`、`http` 图片不渲染；首页弹窗改为渲染公告列表（标题、日期、Markdown 正文；图片点击 `wx.previewImage` 可保存；链接指向 `nkucs.icu` 或站内反馈页时直接打开，其余复制）；`app.js` 的非首页提醒改读同一接口并只显示纯文字。契约见 [`docs/API.md`](./API.md)。
+- 规则与网站一致：只自动弹最新一条勾选「弹出提示」的公告，按公告 `id` 记已读（`nkustudy_mp_announcement_seen_v1`），改正文不重弹。请求失败（包括主站未部署该接口时的 404）不报错，退回 7 天内最近一次成功的结果（`nkustudy_mp_announcements_v1`，最多 20 条）；没有缓存就不显示公告。
+- 测试：重写 `test/home-community.test.js` 中与公告有关的用例，新增 `test/mp-announcements.test.js`（4 项）和 `test/markdown.test.js` 的图片用例；`test/launch-intro.test.js` 两处随接口改名调整。与分包改动合计 407/407。测试过程中拦下两处真实错误：`markdown.js` 新增正则多写一个右括号（会让整包脚本加载失败）、接口适配器对 `popup` 用了非严格判断。
+- BLOCKED / 发布顺序：主站 `nkustudy.top` 尚未部署该接口。小程序新版本必须在主站上线之后再发，否则首页不显示任何公告；旧版小程序继续显示写死的 HiNKU 公告，不受影响。开发者工具与真机未验证公告配图、表格在弹窗内的排版。
+- 已决定并执行（2026-12-04 晚，详见本文件「2026-12-04 提交」一节）：(1) HiNKU 公告的两张图由维护方按原字节上传到对象存储 `content/mp-announcements/`（负责人授权“你上传即可”）：合作主视觉 `20261204-717fdb342b75.jpg`（101,271 字节）、内测群二维码 `20261204-fd8583843205.jpg`（220,323 字节），网址前缀 `https://resources.nkustudy.top/content/mp-announcements/`；服务器与本机三处校验均与原文件逐字节相同。公告条目本身还没有创建，等网站侧部署到预览环境后在后台新建（可直接粘贴的正文见网站仓库 `docs/TODO.md` 第一部分第 5 条）。(2) 上传校验通过后，按授权“传完了删了吧”逐个删除 `miniprogram/assets/home/nkustudy-hinku-cooperation.jpg`、`hinku-preview.png`、`hinku-logo.png`，共约 276KB；`beta-group.jpg` 仍被轮播与内测群页使用，保留。三张图可从本次提交之前的 Git 历史取回。
+- 行为变化（需知悉）：弹窗里不再有「前往 HiNKU」按钮和「看看 HiNKU 界面」展开图，HiNKU 入口保留在首页轮播和指南页；保存二维码改为「点图片 → 右上角菜单保存」。`GET /home` 仍返回 `announcement`，只是小程序不再读取。
+- 最省事的验收：主站部署后，网站后台「内容管理 → 小程序公告」新建一条，正文用「插入图片」上传一张图并勾选「弹出提示」，保存；开发者工具重新编译进入首页，应自动弹出该公告且图片可点开；关闭后再进入不弹，只改标题保存仍不弹，新建另一条勾选弹出的才再弹。
+
+### 2026-12-04 拆分包：校园地图与指南针 AI 问答（工作区改动，未提交）
+
+- 用户选择「现在拆」。新增两个分包：`packages/campus-map`（三个地图页面、`features/campus-map`、`features/campus-map-3d`、`lib/minisearch.js`、`assets/campus-map` 共 38 个文件，约 452KB）和 `packages/guide-assistant`（问答页与 `features/guide-assistant` 共 10 个文件，约 133KB）。共 48 个文件按显式清单逐个移动（未用 `git mv`、未暂存），移动前后 SHA-256 逐一比对一致；随后改写 8 个文件里的相对 `require`（目录比原来深两层）和页面路由。清掉 5 个已为空的旧目录（逐个确认无文件后用非递归 `rmdir`）。
+- 旧路径兼容：`pages/campus-map/index`、`pages/campus-map-3d/index`、`pages/campus-map-select/index`、`pages/guide-assistant/index` 仍注册为主包页面，但内容换成转发页（`utils/subpackage-redirect.js`）：以前的分享卡片、收藏路径打开后带着原参数 `redirectTo` 到分包页面，页面栈深度不变；转发失败时提示并退回上一页或「指南」Tab。站内入口（`utils/navigation.js`）直接打开分包页面，不经过转发页；新分享出去的路径是分包路径。
+- `app.json`：`pages` 保持 30 项（含 4 个转发页），新增 `subPackages` 与 `preloadRule`（连 Wi-Fi 进入「指南」Tab 时预下载两个分包）。`scripts/sync-campus-map.js`、`scripts/campus-map-source.json`、`web/campus-map/scripts/sync-place-ids.mjs` 改为读写分包目录，否则下次同步会把文件写回主包。
+- `scripts/check-miniprogram.js` 新增：分包页面四件套齐全、root 不以 `/` 开头且不嵌套、主包页面不放进分包目录、相对 `require` 必须解析到真实文件、主包不得 `require` 或引用分包资源、分包之间不得互相引用；「页面不得直接请求」等规则同样覆盖分包页面。边界检查与 `require` 检查都用临时探针文件验证过会报错（探针已删除）。开发中测试拦下两处真实错误：`require` 少写一层 `../`、把 4 个旧路径从 `pages` 里误删导致转发页未注册。
+- 体积（磁盘源码口径，不含 `packOptions.ignore`）：主包 2282.5KB → 1708KB（上限 2048KB，余量约 340KB）；分包 452KB、133KB。开发者工具的统计口径可能不同，以它显示的为准。
+- PASS：`npm test` 退出码 0，40/132/113/50/72，共 407/407（基线 395；含上一节的公告用例）；`node scripts/check-miniprogram.js` 输出「主包 30 个页面，2 个分包共 4 个页面，5 个 Tab」；`python scripts/check-wxml.py miniprogram` 43 文件 0 错误。修改过的文本文件逐一和 HEAD 比对换行风格，未引入混合换行（编辑工具会把混合换行的文件统一成一种，已按 HEAD 逐行还原）。
+- BLOCKED（未验证）：微信开发者工具编译、真机与体验版的分包下载，以及三项只能在开发者工具或真机确认的行为——`<map>` 标记图标和主楼配图改用分包内路径后能否显示与预览、转发页是否有可见闪动、预下载是否生效。未运行 `devtools:*` 与 `scripts/verify-pages.js`。未创建分支、暂存、提交、推送或上传。
+- 文档：README（目录结构、按需下载说明、质量检查数字）、`miniprogram/packages/campus-map/features/campus-map/SOURCE.md`（相对链接与路径）、`web/campus-map/INTEGRATION.md`、`web/campus-map/DEPLOYMENT.md`。`web/campus-map/handoff/wechat-demo` 是独立演示工程，未改。已知遗留（与本次无关，未动）：`web/campus-map/scripts/wechat-smoke.mjs` 早已引用不存在的 `pages/campus-map/index.ts`。
+- 最省事的验收：开发者工具「详情 → 基本信息」里主包应低于 2M，并出现两个分包；点「真机调试」应正常出码。真机上从「指南」进入校园地图（首次要等分包下载），搜索「图书官」、切换津南、点开主楼配图、进入 2D/3D 地图并分享一次；再打开一条以前分享出去的地图卡片，应自动进入地图。
+
+### 2026-12-04 真机调试包体超限（仅本机私有配置，未改仓库文件）
+
+- 现象：开发者工具「真机调试」报 `80051`「source size 2522KB exceed max limit 2MB」。本地模拟器不走打包，不受影响。
+- 原因：主包没有分包，`miniprogram/` 内 52 张图片共 1851KB，最大的四张是启动图标 250KB、主楼插画 249KB、内测群二维码 215KB、HiNKU 界面图 173KB；代码（JS、WXSS、WXML）约 840KB。10-17 记录的预览包为 1,525,472 字节；`8b5c27a`（10-24）之后的状态记录都是模拟器验证，未见预览、上传或真机记录，超限因此到今天才暴露。
+- 处理：新增本机私有配置 `project.private.config.json`（`.gitignore` 第 2 行已忽略），只设 `setting.bigPackageSizeSupport: true`。按官方文档，该项把预览及真机调试时的主包、分包上限调整为 4M，只作用于开发阶段，不改变上传限制。
+- BLOCKED（未解决）：上传体验版仍限主包 2M，不享受上述放宽。按官方文档，预览和真机调试默认过滤无依赖文件（`ignoreDevUnusedFiles` 默认 `true`），2522KB 已是过滤后的大小，所以把无引用文件加入 `packOptions.ignore` 不会减小上传包，需要从被引用的内容里减。候选方案，待负责人决定：(a) 把校园地图、指南 AI 问答等非首页模块拆成分包；(b) 把大图原字节放到网站公开资源域名并改为网络图片（启动图标、主楼插画、HiNKU 界面图三张合计约 670KB）；(c) 重新编码没有「原字节」约定的图片。启动图标、HiNKU 两图、内测群二维码与社区插画的早期输出都有上文记录的来源约定，本次未改动任何图片。
+- PASS：只读统计（图片体积、像素、透明度与引用次数，全部在内存中完成，未写入仓库）；`git status --short` 仍为原 7 个修改文件；`git check-ignore -v project.private.config.json` 命中 `.gitignore:2`。NOT_RUN：开启后的真机调试本身，需负责人在开发者工具里重试。
+- 最省事的验收：开发者工具右上角「详情 → 本地设置」中「预览及真机调试时主包、分包体积上限调整为 4M」一项应为勾选（未自动生效就重新打开项目）；再点「真机调试」应正常生成二维码。
+- 网站侧进展（更正上一节「Worker 尚未挂到」）：`resources.nkustudy.top` 已于 2026-12-04 挪到 Worker，当前为观测模式，行为与原先一致，尚未切到强制。
+
+### 2026-12-04 删除无引用图片与真机首轮结果（工作区改动，未提交）
+
+- 用户授权删除无代码引用的图片。逐个删除 6 个文件（未暂存）：`miniprogram/assets/support/community-haitang-banner.jpg`、`community-garden-n.jpg`、`community-emblem.png`、`community-haitang-emblem.png`、`community-garden.jpg`，以及 `miniprogram/assets/campus-map/marker.png`，合计约 430KB。删除前核对：没有代码、测试、脚本或同步清单引用；按内容哈希在仓库内没有其它副本；`git ls-files` 确认均已跟踪。此前记录的「社区插画原始输出保留」自此由本次授权取代。`miniprogram/assets/home/hinku-logo.png` 同样无引用，但上文 2026-10-08 记录它是「用户原始两图原字节保存」之一，且仓库内没有其它副本，暂未删除，等负责人确认。（2026-12-04 晚更新：负责人确认后已连同另两张无引用图片一起删除，见本文件「2026-12-04 提交」一节。）
+- PASS：`npm test` 退出码 0（36/130/108/49/72，共 395/395），`check:miniprogram` 通过（30 页面/5 Tab）。未运行 `python scripts/check-wxml.py`（本轮未改 WXML）。
+- 体积影响：这些文件在预览、真机调试和上传时本就作为无依赖文件被过滤，删除它们不改变 2522KB 的统计，也不能解除上传 2M 的限制；瘦身仍要按上一节的候选方案处理。
+- BLOCKED（真机）：开启 4M 上限后真机调试可以出码。进入资料详情点「下载并打开」，提示「下载失败：没能获取下载链接：接口不存在。」。原因已核实：小程序运行时只请求生产 `https://nkustudy.top`（`config.js` 只有生产与本机 reference 两个地址，没有指向预览环境的开关），而生产 `GET /api/v1/resources/download-url` 返回 404 `{"code":"NOT_FOUND","message":"接口不存在。"}`（2026-12-04 实测），同一请求在预览环境 `new.nkustudy.top` 返回 200。即网站侧的新接口尚未部署到主站，不是小程序缺陷。结论：主站迁移到新版本之前，新版小程序的下载链路无法在真机或体验版上验证；新版小程序不得在主站迁移之前发布。
+- 拆分包评估（未执行，待负责人决定）：候选是校园地图（`pages/campus-map`、`pages/campus-map-3d`、`pages/campus-map-select`、`features/campus-map`、`features/campus-map-3d`、`assets/campus-map`，约 373KB；连同只有它在用的 `lib/minisearch.js` 约 450KB）和指南 AI 问答页（`pages/guide-assistant`，约 121KB）。只读依赖分析显示两者都没有被主包代码通过 `require`、组件或资源引用；五个 Tab 页必须留在主包。拆后主包预计约 1950KB。页面路径会变化，旧分享卡片指向的路径需要保留跳转页。
+- 新需求（待设计确认）：小程序公告改为由网站后台配置、与网站公告内容相互独立、正文可插入图片且图片用网址引用（不用 base64）。现状：首页公告里的 HiNKU 合作内容写死在 `features/home-announcement.js`；「平台最新公告」读取 `GET /home` 的 `announcement`，与网站首页共用同一个字段，并不独立；`utils/markdown.js` 不支持图片，远程正文也不渲染图片。
 
 ### 2026-11-24 「我的」页显示小程序版本（本地）
 
@@ -590,7 +688,7 @@
 
 ### 2026-10-08 公告联合主视觉与服务融合（本地实现，未上传）
 
-- 用户提供 NKU STUDY 徽章与 HiNKU 标识，要求合成一张合作图嵌入首页公告。内置 image_gen 以两张图为参考，生成暖白纸感联合主视觉：徽章、HiNKU 字标与中央乘号，由连续紫金色纸带连接，底部融入书本、课表和校园元素。完整提示与输出路径见 [生成记录](../design/home-banners-prompts.md)。原图 `design/nkustudy-hinku-cooperation-source.png`，客户端 JPEG `assets/home/nkustudy-hinku-cooperation.jpg` 为 1100px 宽、101271 字节，仅等比例缩小和 JPEG 编码。画面标识是参考原图的生成合成版本。
+- 用户提供 NKU STUDY 徽章与 HiNKU 标识，要求合成一张合作图嵌入首页公告。内置 image_gen 以两张图为参考，生成暖白纸感联合主视觉：徽章、HiNKU 字标与中央乘号，由连续紫金色纸带连接，底部融入书本、课表和校园元素。完整提示与输出路径见 [生成记录](../design/home-banners-prompts.md)。原图 `design/nkustudy-hinku-cooperation-source.png`，客户端 JPEG `assets/home/nkustudy-hinku-cooperation.jpg` 为 1100px 宽、101271 字节，仅等比例缩小和 JPEG 编码。画面标识是参考原图的生成合成版本。（2026-12-04 更新：客户端 JPEG 已不在仓库；同一份原字节在对象存储 `content/mp-announcements/20261204-717fdb342b75.jpg`。）
 - 首页公告按联合图、合作说明、可点击服务区组织，`widthFix` 完整显示主视觉。原本四个标签改为原生按钮，均同步调用固定 HiNKU 首页 helper，ARIA 说明进入首页后选择服务；原界面截图默认收起，可展开，关闭公告恢复收起。底部「前往 HiNKU 查询」和「我知道了」常驻，长内容在正文内滚动；远程公告保留。合作图片路径加入 `HINKU_NOTICE`，纳入已读版本，旧版已读用户可收到本次图文更新提醒。
 - PASS：`node --test test/home-carousel.test.js test/home-community.test.js` 21/21；`node scripts/check-miniprogram.js` 为 26 页面/5 Tab，首页 WXML 为 1 文件/0 错误，scoped diff 检查通过。此次为图片、局部交互与布局调整，未增加镜像实现的测试，未重新跑全量测试。
 - 模拟器 PASS：320px 设备实看联合图完整显示、双方标识可辨、底部按钮无裁切；使用原生正文滚动后，四个入口和说明均可见。[公告顶部](./assets/hinku-20261008/cooperation-announcement-320.jpg)、[滚动后的服务区](./assets/hinku-20261008/cooperation-services-320.jpg)。带自动化就绪等待的截图一次超时，随后直接截图与滚动成功，未修改项目逻辑处理工具连接。未实际打开 HiNKU，未验收展开截图的手机操作。
@@ -599,7 +697,7 @@
 ### 2026-10-08 HiNKU 统一风格与合作公告（本地实现，未上传）
 
 - 用户要求加入 HiNKU 标识和真实界面、丰富自动弹出合作公告，随后指出第四张与前三张风格不统一。最终第四张复用前三张的 WXML 字体、布局和文字链接，使用同一暖白底、南开紫/淡金与纸感校园插画；内置 image_gen 参考前三张与用户素材生成校园服务图，手机内带 HiNKU 界面，旁有班车、课表和校园卡。最终素材 `assets/home/hinku-banner.jpg` 为 1200×400、57488 字节，原图在 `design/hinku-banner-source.png`，完整提示见 [生成记录](../design/home-banners-prompts.md)。仅缩小和编码 JPEG，未改变生成画面。
-- 用户原始两图原字节保存在 `assets/home/hinku-logo.png`、`assets/home/hinku-preview.png`，SHA256 与附件一致。公告保留准确标识与可滚动的原始界面图；轮播中的界面为概念插画，不充当可点击的真实功能。第五张飞书二维码及原字节保持，指南页服务说明同步为课表、班车、校园卡余额、电费，并保留学校公告与场地预约说明。
+- 用户原始两图原字节保存在 `assets/home/hinku-logo.png`、`assets/home/hinku-preview.png`，SHA256 与附件一致。公告保留准确标识与可滚动的原始界面图；轮播中的界面为概念插画，不充当可点击的真实功能。第五张飞书二维码及原字节保持，指南页服务说明同步为课表、班车、校园卡余额、电费，并保留学校公告与场地预约说明。（2026-12-04 更新：这两张原图已按负责人授权从仓库删除，需要时从删除之前的 Git 历史取回。）
 - 公告 owner：`features/home-announcement.js` 增加固定合作说明与复合视图，首页和 App 共用。合作已读键 `nkustudy_hinku_notice_seen_v1` 与已有远程公告键独立，避免在线/离线切换重复提醒或丢失远程已读状态。首次、远程或合作正文变化自动提示，关闭后相同内容不再自动弹出；远程请求失败仍显示合作说明。首页弹窗有 HiNKU 跳转按钮，非首页继续提供查看全文/留在原页选择；不执行任意远程导航，App 前后台轮次与冷启动保护保留。
 - PASS：`node --test test/home-carousel.test.js test/home-community.test.js test/guide-pages.test.js` 44/44，覆盖原跳转/飞书二维码、首次请求失败、关闭后重载、在线离线已读一致、非首页离线提示、远程更新与旧前台请求隔离。`node scripts/check-miniprogram.js` 为 26 页面/5 Tab；首页与指南 WXML 各 0 错误，scoped diff 检查通过。没有重复跑全量测试或向生产提交测试数据。
 - 模拟器：320px 设备已实际看到统一风格第四页、4/5 指示、未裁切标题/描述/跳转链接，以及自动出现的合作公告、四项服务和底部两个按钮。[第四页](./assets/hinku-20261008/carousel-320.jpg)、[合作公告](./assets/hinku-20261008/announcement-320.jpg)。公告截图拍摄时还未加入下方原始界面图，能证明顶部内容与按钮布局，不代表该图片在弹窗中的滚动验收。自动化读写在热更新期间三次超时但后续方法调用和截图成功；另有一次 CLI 内联 JSON 解析失败，已改用参数文件，不改项目逻辑来规避工具问题。

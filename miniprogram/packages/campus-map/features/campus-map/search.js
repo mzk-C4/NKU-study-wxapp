@@ -1,6 +1,6 @@
 // Adapted from NKUwiki wiki-map/search.js (20ad5fcb), MIT. See SOURCE.md.
 const MiniSearch = require('../../lib/minisearch')
-const { normalizeBoundedSearchText, normalizeSearchText } = require('../../utils/search-utils')
+const { normalizeBoundedSearchText, normalizeSearchText } = require('../../../../utils/search-utils')
 
 // Upstream's Chinese single-character + adjacent-bigram index, plus Latin words.
 function tokenize(text) {
