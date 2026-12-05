@@ -22,7 +22,7 @@ function transportFixture() {
       if (path === `/courses/${fixtures.course.id}`) return fixtures.course
       if (path === '/review-groups') return { items: [fixtures.reviewGroup], total: 1 }
       if (path === '/review-groups/group-key') return fixtures.reviewGroup
-      if (path === '/me') return { user: { id: 7, nickname: '小紫', avatar_url: '', has_web_password: true } }
+      if (path === '/me') return { user: { id: 7, nickname: '小紫', avatar_url: '', has_web_password: true, phone_verified: true } }
       if (path === '/me/favorites') return { items: [{ course_id: fixtures.course.id, name: fixtures.course.name, term: '大一上', group: '通识选修课' }], total: 1, page: 1, page_size: 100 }
       if (path === '/me/reviews') return { items: [{ id: 'review-me', course_title: fixtures.course.name, teacher_name: '张老师', rating: 5, body: '正文', status: 'pending' }], total: 1, page: 1, page_size: 100 }
       if (path === '/me/feedback') return { items: [{ id: 'feedback-me', title: '问题', content: '正文', status: 'open' }], total: 1, page: 1, page_size: 100 }
@@ -116,6 +116,7 @@ test('authentication, favorites and personal reviews follow the protected server
   assert.equal(login.expires_in, 2592000)
   assert.equal(user.nickname, '小紫')
   assert.equal(user.has_web_password, true)
+  assert.equal(user.phone_verified, true)
   assert.equal(favorites.total, 1)
   assert.equal(reviews.items[0].status, 'pending')
   assert.equal(feedback.items[0].status, 'open')

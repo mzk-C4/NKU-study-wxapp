@@ -2,7 +2,7 @@ const { registerPage: registerThemedPage } = require('../../utils/theme')
 const { reportVisit } = require('../../utils/visit-report')
 const theme = require('../../utils/theme')
 const { publicApi } = require('../../services/public-api')
-const { authSession } = require('../../services/auth')
+const authSession = require('../../utils/auth-session')
 
 // 网页扫码登录确认页：由小程序码 scene=ticket 进入，或手动输入登录码
 registerThemedPage({
@@ -10,6 +10,7 @@ registerThemedPage({
     ticket: '',
     manualInput: '',
     loggedIn: false,
+    phoneChecked: false,
     phoneVerified: false,
     confirming: false,
     done: false,
@@ -30,14 +31,17 @@ registerThemedPage({
   },
   onShow() { theme.onPageShow(); this.refreshLoginState() },
 
-  refreshLoginState() {
-    const user = authSession.getCachedUser && authSession.getCachedUser()
-    const token = authSession.getToken && authSession.getToken()
-    this.setData({ loggedIn: Boolean(token), phoneVerified: Boolean(user && user.phone_verified) })
-    if (token && !user) {
-      publicApi.getMe().then((me) => {
-        this.setData({ phoneVerified: Boolean(me && me.phone_verified) })
-      }).catch(() => {})
+  // 本机缓存里的用户信息是登录时的快照：手机号是否已验证以网站返回的最新结果为准，没查到之前不下结论。
+  async refreshLoginState() {
+    const token = authSession.getToken()
+    this.setData({ loggedIn: Boolean(token), phoneChecked: false, phoneVerified: false })
+    if (!token) return
+    try {
+      const me = await publicApi.getMe()
+      if (authSession.getToken() !== token) return
+      this.setData({ phoneChecked: true, phoneVerified: me.phone_verified === true })
+    } catch (e) {
+      this.setData({ loggedIn: Boolean(authSession.getToken()) })
     }
   },
 
@@ -52,13 +56,13 @@ registerThemedPage({
   },
 
   async ensureLogin() {
-    if (authSession.getToken && authSession.getToken()) return true
+    if (authSession.getToken()) return true
     try {
       const code = await new Promise((resolve, reject) => {
         wx.login({ timeout: 10000, success: (r) => (r.code ? resolve(r.code) : reject(new Error('no code'))), fail: () => reject(new Error('wx.login failed')) })
       })
-      await publicApi.loginWechat(code)
-      this.refreshLoginState()
+      authSession.saveSession(await publicApi.loginWechat(code))
+      await this.refreshLoginState()
       return true
     } catch (e) {
       this.setData({ error: '登录失败，请在「我的」页先完成微信登录' })

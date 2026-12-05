@@ -18,7 +18,7 @@
         <button class="btn secondary" size="mini" bindtap="useManualTicket">填入</button>
       </view>
 
-      <view wx:if="{{loggedIn && !phoneVerified}}" class="warn">该账号尚未完成手机号验证，请先到「我的」页验证后再确认。</view>
+      <view wx:if="{{loggedIn && phoneChecked && !phoneVerified}}" class="warn">该账号尚未完成手机号验证，请先到「我的」页验证后再确认。</view>
 
       <button class="btn primary" loading="{{confirming}}" bindtap="confirmLogin">确认登录</button>
       <view wx:if="{{error}}" class="error">{{error}}</view>

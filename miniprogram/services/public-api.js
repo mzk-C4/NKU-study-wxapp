@@ -463,6 +463,8 @@ function mapUser(rawUser) {
     nickname: toText(raw.nickname).slice(0, 32),
     avatar_url: validatePublicHttpsUrl(raw.avatar_url),
     has_web_password: raw.has_web_password === true,
+    // 服务器用它决定能否确认网页登录、发布公开内容：「我的」页和登录确认页都要显示真实状态。
+    phone_verified: raw.phone_verified === true,
     created_at: raw.created_at || null,
     last_login_at: raw.last_login_at || null
   }

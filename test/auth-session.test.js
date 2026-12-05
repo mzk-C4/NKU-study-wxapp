@@ -17,12 +17,15 @@ test('auth session saves a bounded user and expires locally', () => {
   const session = authSession.saveSession({
     token,
     expires_in: 60,
-    user: { id: 7, nickname: `  ${'南'.repeat(40)}  `, avatar_url: 'http://unsafe.example/avatar.png' }
+    user: { id: 7, nickname: `  ${'南'.repeat(40)}  `, avatar_url: 'http://unsafe.example/avatar.png', phone: '13800000000', phone_verified: 'yes' }
   }, { now: 1000 })
 
   assert.equal(session.expires_at, 61000)
   assert.equal(session.user.nickname.length, 32)
   assert.equal(session.user.avatar_url, '')
+  // 手机号本身不落本机；验证状态只认布尔值。
+  assert.equal('phone' in session.user, false)
+  assert.equal(session.user.phone_verified, false)
   assert.equal(authSession.readSession({ now: 60000 }).token, token)
   assert.equal(authSession.readSession({ now: 61000 }), null)
   assert.equal(storage.has(authSession.STORAGE_KEY), false)
@@ -30,10 +33,12 @@ test('auth session saves a bounded user and expires locally', () => {
 
 test('auth session updates only the public user fields', () => {
   authSession.saveSession({ token, expires_in: 60, user: { id: 7 } }, { now: Date.now() })
-  const updated = authSession.updateUser({ id: 7, nickname: '小紫', avatar_url: 'https://example.com/a.png', has_web_password: true, openid: 'must-not-persist' })
+  const updated = authSession.updateUser({ id: 7, nickname: '小紫', avatar_url: 'https://example.com/a.png', has_web_password: true, phone_verified: true, openid: 'must-not-persist' })
   assert.equal(updated.user.nickname, '小紫')
   assert.equal(updated.user.avatar_url, 'https://example.com/a.png')
   assert.equal(updated.user.has_web_password, true)
+  // 「我的」页刷新时靠这个字段记住“已验证”，丢了会每次都退回“去验证”。
+  assert.equal(updated.user.phone_verified, true)
   assert.equal('openid' in updated.user, false)
 })
 
