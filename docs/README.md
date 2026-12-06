@@ -76,7 +76,7 @@
 |---|---|---|
 | [`guide-assistant/evaluation-cases.json`](./guide-assistant/evaluation-cases.json) | 材料 | 指南针 AI 评测集，`test/guide-assistant-integration.test.js` 会读取 |
 | [`guide-assistant/knowledge-manifest.json`](./guide-assistant/knowledge-manifest.json) | 材料 | 知识来源清单，同上 |
-| [`assets/`](./assets/) | 材料 | 带日期的模拟器截图；`community-support/prompt.md` 记录花币插画的生成说明 |
+| [`assets/`](./assets/) | 材料 | 带日期的模拟器截图；`community-support/prompt.md` 记录花币插画的生成说明（宣传片视频 2026-12-06 已移出仓库） |
 | [`licenses/`](./licenses/) | 材料 | NKUwiki 与 MiniSearch 的许可原文（NKUwiki 内容许可按上游原文保留，文中的 `LICENSE` 链接指上游仓库） |
 
 ## `docs/` 之外
