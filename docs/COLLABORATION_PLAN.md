@@ -28,7 +28,7 @@
 >
 > 校园网提示补充基准：2026-12-05（晚）（被校园网限制拦截时的弹窗改为标题与正文都取网站后台的配置，新增网络检测页，开发版本 `2.4.4` 已按负责人授权提交、推送并上传；验证由负责人进行。详见下方「被校园网限制拦截时的弹窗与网络检测页」一节。）
 >
-> 指南详情与登录确认修复基准：2026-12-06（整理仓库时发现两处线上缺陷：`app.json` 有两个 `subPackages` 键，指南详情页从 `2.4.3` 起没有注册；网页登录确认页取错了会话模块，打开即报错。两处已在分支 `feat/mp-announcements-subpackages` 修复（随包版本 `2.4.5`），本地 469 项测试通过；未上传微信、未建 PR，GitHub `main` 与线上版本仍带着这两处缺陷。文档索引见 [`docs/README.md`](./README.md)。详见下方 2026-12-06 一节。）
+> 指南详情与登录确认修复基准：2026-12-06（整理仓库时发现两处线上缺陷：`app.json` 有两个 `subPackages` 键，指南详情页从 `2.4.3` 起没有注册；网页登录确认页取错了会话模块，打开即报错。两处已在分支 `feat/mp-announcements-subpackages` 修复（随包版本 `2.4.5`）；开发版本已于 2026-12-06 上午上传，并经 PR #60 合回 `main`。线上版本要等负责人把 `2.4.5` 设为体验版、提交审核并发布之后才不再带这两处缺陷。文档索引见 [`docs/README.md`](./README.md)。详见下方 2026-12-06 一节。）
 >
 > 当前小程序公开契约摘要：[`docs/API.md`](./API.md)
 >
@@ -40,7 +40,7 @@
 
 ## 零、当前交接快照与同步机制
 
-### 2026-12-06 指南详情页没有注册、网页登录确认页失效；仓库清理与文档整理（开发版本 2.4.5，尚未上传）
+### 2026-12-06 指南详情页没有注册、网页登录确认页失效；仓库清理与文档整理（开发版本 2.4.5 已上传，未提交审核）
 
 - 负责人请求：整理各 GitHub 仓库的文档与说明，检查无用或弃用的代码、文件（重点是小程序仓库），允许新的提交与推送。
 - 发现一（线上缺陷）：合并 `origin/main`（`dbd2733`，2026-12-05）时 `miniprogram/app.json` 里保留了两个 `subPackages` 键。JSON 解析只认最后一个，`pages/guide-detail` 因此没有注册：指南列表、搜索结果、生存手册章节都跳不到指南详情页，详情页自己的分享路径也打不开。证据：解析后的注册页面列表里没有 `pages/guide-detail/index`；`2.4.4` 的上传记录只有 campus-map、guide-assistant 两个分包。影响范围：从 `2.4.3` 起由本分支上传的版本，以及 GitHub `main`（`f96e80c`，PR #59 的合并结果）。此前没有任何检查能发现，因为静态检查和测试都先做 JSON 解析。
@@ -55,13 +55,14 @@
 - 文档：`README.md` 更新到 2026-12-06（当前源码状态、分包与包体数字、文档入口、修正 `SOURCE.md` 链接）；新增 `docs/README.md` 文档索引；本文件修正两处 `SOURCE.md` 链接，并去掉指向从未入库文件的链接；`docs/API.md` 补 `phone_verified`。
 - 结果：`npm test` 469 项全部通过（contract 41、pages 152、search-guide 126、content 58、learning-compass 92）；`check:miniprogram` 通过（主包 30 个页面，3 个分包共 5 个页面；主包源码 1221.4 KiB，`pages/guide-detail` 101.1 KiB，`packages/campus-map` 451.9 KiB，`packages/guide-assistant` 147.0 KiB）；WXML 检查 46 文件 0 错误。
 - 未验证（SKIP）：开发者工具、真机、体验版。需要负责人在开发者工具或真机确认：①「指南」Tab 进入任意指南与生存手册章节；② 搜索结果进入指南详情；③「我的」页验证手机号后重新进入仍显示已验证；④ 网页扫码登录确认（需要网站上的登录码）。
-- 提交与推送：按负责人授权（“允许新推送”），代码与文档提交到分支 `feat/mp-announcements-subpackages`（`4946237`、`3912f9e`、`c87266a`，文档提交紧随其后）并推送。`main` 没动，没有建 PR，没有上传微信。
-- 待负责人决定（本轮未动）：
-  - 上传开发版本 `2.4.5` 并提交审核（修复上面两处线上缺陷）；是否把本分支合回 `main`（PR）。上传、建 PR 都需要负责人授权或亲自操作。
-  - 停用的原生投稿页 `miniprogram/pages/submit-resource/`、`pages/submission-status/`（共 8 个文件，排除出打包，`test/home-community.test.js` 有 4 处覆盖）：是否删除。
-  - `miniprogram/assets/branding/launch-logo.png`（250KB 启动图原图，排除出打包，README 一直写“原图保留”）：是否删除。
-  - 占体积的历史材料是否移出仓库或改放 Release：`docs/assets/video/nkustudy-promo-v2.mp4`（49MB，仓库体积的大头）、`reports/download-audit-2026-09-27T09-21-47-741Z/`（2MB）、`图片和附件/`（4.6MB）、`web/campus-map/reference/` 里两张图书馆参考图（3.5MB，无引用）、`Documents/材料审查报告.md`（418KB，引用的是原作者机器上的本地路径）。
-  - 本地分支：`feat/syh-course-api`、`feat/syh-ui-v2` 已并入 `origin/main`，可以删除；其余本地分支是否保留由负责人判断。
+- 提交与推送：按负责人授权（“允许新推送”），代码与文档提交到分支 `feat/mp-announcements-subpackages`（`4946237`、`3912f9e`、`c87266a`、`6c849af`）并推送。
+- 负责人决定（2026-12-06 上午，原话：“上传新版小程序，pr合并，删，移除”）与执行：
+  - **上传**：`release:check` 通过（466 项、静态检查、生产 `/api/v1/home` 只读预检）后，用开发者工具命令行上传开发版本 `2.4.5`（提交 `6c849af`）：总计 1,762,820 字节，主包 1,157,033、campus-map 390,201、guide-assistant 121,004、**pages/guide-detail 94,582**（开发者工具口径）。编译器把指南详情列为第四个包，是它在微信里已经注册的直接证据（`2.4.4` 的回执只有主包和两个分包）。上传的是开发版本，没有设为体验版，也没有提交审核。
+  - **删**（`8fbdd70`）：`miniprogram/pages/submit-resource/`、`pages/submission-status/`（共 8 个文件）与 `miniprogram/assets/branding/launch-logo.png`；`packOptions.ignore` 清空。删掉 3 项只针对原生投稿页的测试，另一项改用搜索页；`test/page-state.test.js` 改为断言两个目录已不存在。`docs/API.md`、`docs/mp-visit-reporting.md` 同步（`/mp/submit-resource` 不再上报）。这些文件本来就不在包里，不影响已上传的 `2.4.5`；需要时从 Git 历史取回。
+  - **移出**（`d977138`）：`docs/assets/video/nkustudy-promo-v2.mp4`（48MB）与封面图、`web/campus-map/reference/` 里两张无引用的图书馆参考图。原文件先复制到仓库外的 `work/archive/NKU-study-wxapp-20261206/`（逐个核对 SHA-256 相同），再从仓库删除；README 的「宣传片」一节随之去掉。移出不影响 Git 历史里的副本，克隆体积不变。没有动的小件：`reports/`（2MB）、`图片和附件/`（4.6MB，多份文档当作截图引用）、`Documents/材料审查报告.md`（418KB）——都有文档引用，要移的话再说一声。
+  - **合回 `main`**：`origin/main` 唯一多出的提交是 PR #59 的压缩合并，内容与分支上的 `dbd2733` 完全相同（两个树逐字节一致），所以先保留分支现状记了一笔合并（`4758261`，树没有变化），再建立 PR #60 合回 `main`（压缩合并，与此前各次相同）。合并后 `main` 带上两处修复、清理与文档。
+  - 之后的结果：`npm test` 466 项通过（contract 41、pages 149、search-guide 126、content 58、learning-compass 92）；`check:miniprogram` 通过，主包源码仍是 1221.4 KiB，已排除 0 KiB。
+- 仍未验证（SKIP）：开发者工具里的人工检查、真机、体验版；把 `2.4.5` 设为体验版、提交审核与发布由负责人决定。本地分支 `feat/syh-course-api`、`feat/syh-ui-v2` 已并入 `origin/main`，可以删除；其余本地分支是否保留由负责人判断。
 
 ### 2026-12-05（晚）被校园网限制拦截时的弹窗与网络检测页（开发版本 2.4.4）
 
