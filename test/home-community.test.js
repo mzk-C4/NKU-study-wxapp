@@ -4,8 +4,6 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { SEEN_KEY, CACHE_KEY, MAX_ITEMS, NKUCS_URL, announcementView, homeAnnouncementView, announcementText, createAnnouncementReader, createAnnouncementLoader } = require('../miniprogram/features/home-announcement')
 const { createPublicApi, publicApi } = require('../miniprogram/services/public-api')
-const feedbackApi = require('../miniprogram/utils/feedback-api')
-const auth = require('../miniprogram/utils/auth-session')
 function page(name) {
   let result
   const old = global.Page
@@ -282,31 +280,6 @@ test('recent updates wrap encoded URLs without truncating overview text or sourc
   assert.match(rule('update-point-text'), /min-width:\s*0/)
 })
 
-test('native submission requires a valid session and reports actual content-feedback acceptance', async t => {
-  const old = global.wx
-  const stored = new Map()
-  global.wx = { showToast() {}, setStorageSync: (k, v) => stored.set(k, v), removeStorageSync: k => stored.delete(k) }
-  t.after(() => { global.wx = old })
-  const form = page('submit-resource')
-  form.data.form = { courseName: '高数', title: '复习笔记', type: '笔记', platform: '百度网盘', url: 'https://pan.baidu.com/s/test', code: 'abcd', description: '本人整理的复习笔记' }
-  let session = null, calls = 0, resolve
-  t.mock.method(auth, 'readSession', () => session)
-  t.mock.method(feedbackApi, 'submitFeedback', async body => { calls++; assert.equal(body.type, 'content'); assert.match(body.content, /课程：高数/); return new Promise(r => { resolve = r }) })
-  await form.submit()
-  assert.equal(calls, 0)
-  assert.match(form.data.submitError, /登录/)
-  session = { user: { id: 1 } }
-  const pending = form.submit()
-  await form.submit()
-  assert.equal(calls, 1)
-  resolve({ statusCode: 200, data: { ok: true } })
-  await pending
-  assert.equal(form.data.submitted, true)
-  assert.equal(form.data.submitting, false)
-  assert.equal(form.data.form.title, '')
-  assert.equal(stored.has('nkustudy_submissions'), false)
-})
-
 test('non-home entry shows the popup announcement as plain text, falls back to the cache offline, and remembers a cancel', async t => {
   const old = { wx: global.wx, App: global.App, pages: global.getCurrentPages }
   t.after(() => { global.wx = old.wx; global.App = old.App; global.getCurrentPages = old.pages })
@@ -333,28 +306,6 @@ test('non-home entry shows the popup announcement as plain text, falls back to t
   assert.equal(switched, false)
 })
 
-test('native submission preserves bounded drafts on rejection and never assumes malformed responses succeeded', async t => {
-  const old = global.wx
-  const stored = new Map()
-  global.wx = { showToast() {}, setStorageSync: (k, v) => stored.set(k, v) }
-  t.after(() => { global.wx = old })
-  t.mock.method(auth, 'readSession', () => ({ user: { id: 1 } }))
-  const form = page('submit-resource')
-  form.data.form = { courseName: '高数', title: '笔记', type: '笔记', platform: '百度网盘', url: 'https://pan.baidu.com/s/test', code: '', description: '' }
-  t.mock.method(feedbackApi, 'submitFeedback', async () => ({ statusCode: 200, data: {} }))
-  await form.submit()
-  assert.equal(form.data.submitted, false)
-  assert.equal(form.data.form.title, '笔记')
-  assert.match(form.data.submitError, /未确认提交成功/)
-  assert.equal(stored.get('nkustudy_resource_draft').title, '笔记')
-  form.onInput({ currentTarget: { dataset: { field: '__proto__' } }, detail: { value: 'bad' } })
-  assert.equal(Object.prototype.bad, undefined)
-  for (const url of ['javascript:alert(1)', 'https://user@host.test/file', 'not a link']) {
-    form.data.form.url = url
-    assert.equal(form.validate(), false)
-  }
-})
-
 test('beta card preserves supplied QR bytes and NKUCS route ignores arbitrary inputs', t => {
   const crypto = require('node:crypto')
   const bytes = fs.readFileSync(path.join(__dirname, '../miniprogram/assets/home/beta-group.jpg'))
@@ -378,7 +329,7 @@ test('warm resume on another page announces a new popup announcement without dis
   t.after(() => { global.wx = old.wx; global.App = old.App; global.getCurrentPages = old.pages })
   global.App = () => {}
   const { createApp } = require('../miniprogram/app')
-  let route = 'pages/submit-resource/index', modal, calls = 0, switched = ''
+  let route = 'pages/search/index', modal, calls = 0, switched = ''
   global.getCurrentPages = () => [{ route }]
   global.wx = { ...memoryStorage(), showModal: options => { modal = options }, switchTab: options => { switched = options.url } }
   let current = payload([NOTICE])
@@ -454,23 +405,4 @@ test('late responses from an old foreground visit never announce stale content',
   resolves[1](payload([{ ...NOTICE, id: 'a-new00001', title: '新公告', content: '' }])); await second
   resolves[0](payload([{ ...NOTICE, id: 'a-old00001', title: '旧公告', content: '' }])); await first
   assert.deepEqual(displayed, ['新公告'])
-})
-
-test('submission freezes edited fields in-flight and does not leave when saving draft fails', t => {
-  const old = global.wx
-  t.after(() => { global.wx = old })
-  let navigated = false
-  global.wx = { setStorageSync() { throw Error('quota') }, showToast() {}, switchTab() { navigated = true } }
-  const form = page('submit-resource')
-  form.data.form.title = '正在提交的笔记'
-  form.data.submitting = true
-  form.onInput({ currentTarget: { dataset: { field: 'title' } }, detail: { value: '另一份笔记' } })
-  form.onTypeChange({ detail: { value: 0 } })
-  form.onPlatformChange({ detail: { value: 0 } })
-  assert.equal(form.data.form.title, '正在提交的笔记')
-  assert.equal(form.data.form.type, '')
-  assert.equal(form.data.form.platform, '')
-  form.data.submitting = false
-  form.goLogin()
-  assert.equal(navigated, false)
 })

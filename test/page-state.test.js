@@ -287,7 +287,10 @@ test('resource submission uses the website while feedback stays native', () => {
   assert.equal(app.pages.includes('pages/submit-resource/index'), false)
   assert.equal(app.pages.includes('pages/participate-web/index'), true)
   assert.equal(app.pages.includes('pages/feedback/index'), true)
-  assert.ok(project.packOptions.ignore.some(item => item.value === 'pages/submit-resource'))
+  // 原生投稿页已删除（2026-12-06 负责人决定）：资料投稿只走网站参与页，打包配置里不再需要排除项。
+  assert.equal(fs.existsSync(path.join(root, 'miniprogram/pages/submit-resource')), false)
+  assert.equal(fs.existsSync(path.join(root, 'miniprogram/pages/submission-status')), false)
+  assert.deepEqual(project.packOptions.ignore, [])
   assert.match(profile, /wx\.navigateTo\(\{ url: '\/pages\/participate-web\/index' \}\)/)
   assert.match(profile, /openFeedback\(\) \{ wx\.navigateTo\(\{ url: '\/pages\/feedback\/index' \}\)/)
   assert.match(participate, /https:\/\/nkustudy\.top\/participate\//)

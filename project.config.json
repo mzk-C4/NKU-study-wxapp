@@ -13,20 +13,7 @@
     "packNpmManually": false
   },
   "packOptions": {
-    "ignore": [
-      {
-        "type": "folder",
-        "value": "pages/submit-resource"
-      },
-      {
-        "type": "folder",
-        "value": "pages/submission-status"
-      },
-      {
-        "type": "file",
-        "value": "assets/branding/launch-logo.png"
-      }
-    ]
+    "ignore": []
   },
   "simulatorPluginLibVersion": {}
 }
