@@ -5,7 +5,7 @@ const { publicApi, validateAvatarUrl } = require('../../services/public-api')
 const authSession = require('../../utils/auth-session')
 const learningProfile = require('../../utils/learning-profile')
 
-const PACKAGED_MINIPROGRAM_VERSION = '2.4.3'
+const PACKAGED_MINIPROGRAM_VERSION = '2.4.5'
 
 function readMiniProgramVersion() {
   try {
@@ -521,6 +521,7 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
     openFeedback() { wx.navigateTo({ url: '/pages/feedback/index' }) },
     openWebsite() { wx.navigateTo({ url: '/pages/donate/index' }) },
     openAbout() { wx.navigateTo({ url: '/pages/about/index' }) },
+    openNetwork() { wx.navigateTo({ url: '/pages/network/index' }) },
     noop() {},
     confirmDeleteAccount() {
       const that = this

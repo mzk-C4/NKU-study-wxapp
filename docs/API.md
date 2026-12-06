@@ -160,10 +160,12 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 微信登录本身使用 `wx.login()` 获取一次性 code，再提交 `{ "code": "..." }` 到 `/auth/wechat`，不把手机号授权当作登录。当前客户端另有手机号验证入口，公开后端源码也对评价发布设置了手机号验证检查，原“个人主体不使用手机号授权”的描述已过时；是否可用需结合当前主体配置和真机核验。服务器登录返回：
 
 ```json
-{ "token": "...", "expires_in": 2592000, "user": { "id": 1, "nickname": "", "avatar_url": "" } }
+{ "token": "...", "expires_in": 2592000, "user": { "id": 1, "nickname": "", "avatar_url": "", "has_web_password": false, "phone_verified": false } }
 ```
 
 Token 仅保存于微信本地存储，受保护请求使用 `Authorization: Bearer <token>`；过期或收到 401 时立即清除。openid 与 AppSecret 不进入响应、日志或客户端仓库。昵称最多 32 字符，头像只接受公开 HTTPS 地址。
+
+2026-12-06 客户端补充：用户信息里的 `phone_verified`（布尔值）由 `services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 保留。「我的」页据此显示“已验证”，网页登录确认页（`POST /auth/web-login/confirm`）据此提示先验证手机号。客户端只保留这一个布尔值，不保存手机号；验证状态以 `GET /me` 的最新结果为准。
 
 `GET /me/favorites` 与 `GET /me/reviews` 使用 `page/page_size`，`page_size` 不超过 100。收藏正文为 `{ "course_id": "immutable-course-uuid" }`。当前小程序提交评价必须携带 Token，可在“我的评价”查看审核状态。公开作者展示方式仍由后端公开 DTO 决定，不得公开手机号、学号、OpenID 或 Token。
 
@@ -245,15 +247,23 @@ Fuse 权重为 `name 0.30 / short_name 0.20 / aliases 0.15 / tags 0.15 / teacher
 
 - 请求由 `services/public-api.js` 的 `getDownloadUrl(courseUid, downloadUrl)` 发出，查询参数以对象交给 `wx.request`，不自行拼接或预编码；超时 10 秒，不带登录态。课程编号取列表项的 `course_id`，缺失时取页面路由里的 `courseId`。
 - 成功响应 `{ code: 0, data: { url, expiresInSeconds: 600 } }`。`url` 与公开直链同主机、同路径，只多两个查询参数；网站未开启限制时 `data` 为 `{ url, unrestricted: true }`，`url` 就是公开直链。两种情况都只接受主机严格等于 `resources.nkustudy.top` 的地址，其它域名视为不可用并退回公开直链。
-- `403 CAMPUS_NETWORK_REQUIRED`：不在校园网。弹窗展示服务端 `message` 并提示连接校园网后重试，不发起下载。`429`：提示稍后重试。`404`、网络失败等走原有的「下载失败」对话框（可重试、复制链接、反馈失效）。
+- `403 CAMPUS_NETWORK_REQUIRED`：不在校园网，不发起下载。弹窗文字见下方 2026-12-05 的说明。`429`：提示稍后重试。`404`、网络失败等走原有的「下载失败」对话框（可重试、复制链接、反馈失效）。
 - 下载工具（`utils/resource-download.js`）通过 `options.resolveDownloadUrl` 获取链接，每次下载和每次重试都重新换取，不缓存；换取失败时会解除「下载中」占用，用户可以再次点击。没有传 `resolveDownloadUrl` 的调用沿用公开直链（限制开启前的旧行为）。
 - 复制链接：能换取时复制 10 分钟内有效的链接并提示有效期；换不到（例如不在校园网）时退回复制原始链接，并如实说明它在校园网外或限制生效后可能打不开。
 - 域名不变，所以 `downloadFile` 合法域名不需要改；指南原件（`guide-sources/`）与头像不在限制范围内，`source-opener` 流程未改。`resources.nkustudy.top` 前的转发由网站侧的 Cloudflare Worker 完成（网站仓库 `workers/resource-gate/`），小程序不感知。
 - 验证范围：本仓库 395 项本地测试与静态检查通过（Node 24）。开发者工具、真机、体验版与生产环境尚未验证；体验版需在校园网内实测下载，并在校园网外确认出现「仅校园网可以下载」。
 
+2026-12-05 被拦截时的提示改为全部由网站后台配置（依据网站仓库 `docs/API.md` 的 `GET /api/v1/network/access`；`title` 字段是网站当天新增的，已对照预览环境的真实响应）：
+
+- `services/public-api.js` 的 `getNetworkAccess()` 调用 `GET /network/access`，返回 `{ ip, campus, mode, title, message }`，不带登录态。`title` 与 `message` 只在网站开启限制（`mode: "enforced"`）时返回，就是网站后台「校园网下载」里配置的提示标题与正文；旧版网站不返回 `title`，此时用默认标题「仅校园网可以下载」。
+- 资料详情页通过 `options.networkAccess` 把它交给下载工具。`403 CAMPUS_NETWORK_REQUIRED` 时，弹窗的标题与正文只显示这两项配置，不再追加写死的说明；检测接口失败时，正文用 403 响应里的 `message`。
+- 弹窗的两个按钮：「网络检测」进入 `pages/network/index`，「取消」关闭。弹窗不再触发重试（此前「确定」会重新换取链接，网络没变时弹窗反复出现）；回到资料页再点下载才会重试。
+- 网络检测页（`pages/network/index`，入口在「我的」菜单和弹窗）：显示出口 IP、是否校园网、下载限制是否开启，开启时原样显示后台配置的标题与正文；「重新检测」再次调用同一接口，回到本页时自动重新检测；「复制结果」只复制 IP、是否校园网、限制状态与时间，不含提示文字。
+- 验证范围：本仓库 461 项本地测试与静态检查通过。开发者工具与真机的验证由负责人进行，结果记在 `COLLABORATION_PLAN.md`。
+
 ## 资料投稿、原生反馈与公告（2026-09-28，2.0.1 要求修正）
 
-- 用户澄清：资料投稿仍由网站完成，只有意见反馈在小程序内提交。“我的 → 资料投稿”打开固定 `https://nkustudy.top/participate/` 的 web-view；原生 `submit-resource` 页已取消注册并排除打包，源码与本机已有草稿不删除。真机打开网站仍需 nkustudy.top 业务域名配置。
+- 用户澄清：资料投稿仍由网站完成，只有意见反馈在小程序内提交。“我的 → 资料投稿”打开固定 `https://nkustudy.top/participate/` 的 web-view；原生 `submit-resource` 页先取消注册并排除打包，2026-12-06 按负责人决定删除源码（可从 Git 历史取回），`/mp/submit-resource` 不再上报访问。真机打开网站仍需 nkustudy.top 业务域名配置。
 - 模拟器补验实际出现“不支持打开该网页”，参与页已增加加载错误后的固定链接复制、手动选择和重试入口，并实看回退界面；该回退不代表域名已放行，网站投稿仍由用户在网站完成。
 - “我的 → 意见反馈”继续进入原生 `feedback` 页，通过既有 `POST https://nkustudy.top/feedback-api/submit` 提交标题、正文、类型、可选联系方式与投诉上下文；使用既有会话凭证，鉴权与手机号验证由服务端执行。保留公开反馈、本人反馈及管理员回复；本轮不改变该接口或提交逻辑，不向生产发送测试内容。
 - 后续反馈可靠性补验：重新读取公开后端 `handleFeedbackSubmit`，确认成功正文为 `{ok:true}`。原生反馈页现要求整数 2xx 状态码且 `ok === true` 才清空表单；异常响应、401/403/429 及网络失败保留本页内容，使用受控提示，不直出服务端内部错误。提交期间锁定输入与类型、防重复；网络结果不确定时提示先核对“我的反馈”，不自动重发。链接预填容忍错误 URL 编码并限制长度。未改变接口、登录和服务端验证规则，未进行真实生产写入。

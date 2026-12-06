@@ -14,7 +14,7 @@
 [![CI](https://github.com/mzk-C4/NKU-study-wxapp/actions/workflows/ci.yml/badge.svg)](https://github.com/mzk-C4/NKU-study-wxapp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-8A6D3B?style=flat-square)](./LICENSE)
 
-[🌐 访问上游网站](https://nkustudy.top) · [🧩 网站与 API 仓库](https://github.com/shview/NKU-study-resources) · [🎬 观看宣传片](#-宣传片) · [📖 API 契约](./docs/API.md) · [✅ 验收清单](./docs/ACCEPTANCE.md) · [🤝 协作计划](./docs/COLLABORATION_PLAN.md)
+[🌐 访问上游网站](https://nkustudy.top) · [🧩 网站与 API 仓库](https://github.com/shview/NKU-study-resources) · [📖 API 契约](./docs/API.md) · [✅ 验收清单](./docs/ACCEPTANCE.md) · [📚 文档索引](./docs/README.md) · [🤝 协作计划](./docs/COLLABORATION_PLAN.md)
 
 </div>
 
@@ -29,32 +29,21 @@ NKUStudy 希望解决一个很朴素的问题：**同学真正需要的信息，
 
 上游网站是 [NKUStudy.top](https://nkustudy.top)，其网站与公共 API 源码在 [shview/NKU-study-resources](https://github.com/shview/NKU-study-resources)；当前仓库是微信小程序客户端。
 
-## 🎬 宣传片
+## 🆕 当前源码更新 · 2026-12-06
 
-<div align="center">
-  <a href="./docs/assets/video/nkustudy-promo-v2.mp4">
-    <img src="./docs/assets/video/nkustudy-promo-v2-poster.jpg" alt="NKUStudy 宣传片封面：选课参考与课程资料平台" width="720" />
-  </a>
-  <br />
-  <a href="./docs/assets/video/nkustudy-promo-v2.mp4">▶ 观看完整宣传片（60 秒，含配乐）</a>
-</div>
+下面是仓库源码的状态（随包版本 `2.4.5`，开发版本已于 2026-12-06 上传，尚未提交审核）。GitHub 推送、开发版上传、微信审核与正式发布是不同步骤，线上版本以微信公众平台为准。
 
-视频画面拍摄于 2026 年 10 月，课程与资料数量等展示数据会变化，请以上游网站的实时内容为准。
-
-## 🆕 当前源码更新 · 2026-12-04
-
-- **资料下载适配校园网限制**：课程资料下载先经 `/api/v1/resources/download-url` 换取下载地址，再打开文件。网站开启下载限制后，换到的是 10 分钟内有效的签名链接，仅校园网出口可下载；网站目前是关闭模式，不拦截任何网络，体验与原来一致。开发者工具、真机与体验版仍待验证。
+- **修复指南详情页打不开**：合并分支时 `app.json` 里出现了两个 `subPackages` 键，后一个覆盖了前一个，指南详情页因此没有注册。从 `2.4.3` 起上传的版本（到 `2.4.4` 为止）里，指南列表、搜索结果和生存手册章节都跳不到详情页。现已把三个分包合并声明，并加入静态检查（顶层键不得重复、写死的跳转路径必须是注册过的页面）。
+- **修复网页登录确认页**：网页扫码登录的确认页自 9 月底起一打开就报错，原因是取错了会话模块，当页登录后也没有保存会话。同时补回 `phone_verified` 字段，「我的」页验证手机号后不会再退回“去验证”。
+- **仓库清理**：删除早已停用的原生投稿页（资料投稿走网站参与页）和启动图原图；49MB 的宣传片视频与两张无引用的参考图移出仓库（原文件由维护方归档，需要重新展示时可挂到 Release）。
+- **资料下载仅限校园网**：网站已开启下载限制。课程资料下载先经 `/api/v1/resources/download-url` 换取 10 分钟内有效的签名链接，只有校园网出口可以下载；校园网之外会显示网站后台配置的说明，并提供「网络检测」页查看当前出口与限制状态。
 - **公告在网站后台配置**：首页「公告」读取网站后台「内容管理 → 小程序公告」，与网站公告是两份独立内容；正文支持 Markdown 和配图（图片独占一行，点击查看大图并可保存）。勾选「弹出提示」的最新一条会自动弹出一次，按公告记住已读；断网时显示 7 天内最近一次拿到的内容。
-- **地图与 AI 问答按需下载**：校园地图（含图标、主楼配图与本地搜索库，约 450KB）和指南针 AI 问答（约 130KB）位于分包 `miniprogram/packages/`，不计入主包 2MB 上限。连 Wi‑Fi 进入「指南」Tab 时自动预下载；其他网络首次进入需等待分包下载。拆分前的分享链接仍可打开，会自动转到分包页面。
-- **指南针 AI 联调**：网站后端已于 2026-11-03 部署，客户端已在微信开发者工具中完成登录、追问、引用及证据不足场景验证；真实手机验收、体验版上传与正式发布仍待完成。审计修复与证据见 [协作记录](./docs/COLLABORATION_PLAN.md)。
-### 2026-11-17
-- **指南图文阅读**：生存手册可在小程序内按章阅读图文；C++ 笔记提供章节目录和原文入口。富文本阅读组件及来源说明见 [组件来源](./docs/MP_HTML_SOURCE.md)，章节内容以网站实际收录为准。
-- **指南首页与阅读排版**：精简指南入口说明、统一卡片对齐，并缩小飞书文档目录和正文的字号；保留南开主题与原有页面结构。
-- **指南针 AI 联调**：网站后端已于 2026-11-03 部署，客户端已在微信开发者工具中完成登录、追问、引用及证据不足场景验证；真实手机验收、体验版上传与正式发布仍待完成。审计修复与证据见 [协作记录](./docs/COLLABORATION_PLAN.md)。
+- **三个分包按需下载**：指南详情（约 101KB，含手册图文阅读组件）、校园地图（约 452KB，含图标、主楼配图与本地搜索库）和指南针 AI 问答（约 147KB）位于分包，不计入主包 2MB 上限。连 Wi‑Fi 进入「指南」Tab 时自动预下载；其他网络首次进入需等待分包下载。拆分前的分享链接仍可打开，会自动转到分包页面。
+- **指南图文阅读（2026-11-17）**：生存手册可在小程序内按章阅读图文；C++ 笔记提供章节目录和原文入口。富文本阅读组件及来源说明见 [组件来源](./docs/MP_HTML_SOURCE.md)，章节内容以网站实际收录为准。指南首页与阅读排版同步精简，保留南开主题与原有页面结构。
 
 以下保留此前源码更新记录：
 
-- **上传包体检查**：发布配置排除无运行引用的设计旧稿，启动图和HiNKU界面使用轻量副本，原图保留。`npm run check:package-size`检查本地源码预算与误引用排除项，已纳入默认检查；实际编译包大小以微信开发者工具为准。
+- **上传包体检查**：打包配置里没有需要排除的文件（停用的原生投稿页与启动图原图已于 2026-12-06 删除，可从 Git 历史取回）；启动图使用轻量副本。`npm run check:package-size` 检查本地源码预算与误引用排除项，已纳入默认检查；实际编译包大小以微信开发者工具为准。
 
 - **社区花币与鲜花**：首页展示全社区累计和登录用户的个人贡献；资料或指南原件成功下载后按服务端规则记花，评价通过审核后由服务端计币。历史资料与公开评价已计入社区基数，不补记个人；真实下载与审核联调仍待验收。
 - **指南针 AI 开发接线**：问答入口、最多 10 轮、来源卡片、登录恢复与本机账号隔离已接入源码；仅开发环境可显式开启模拟。此项为 2026-10-24 的阶段记录，最新后端与验收状态见上方。
@@ -89,6 +78,7 @@ NKUStudy 希望解决一个很朴素的问题：**同学真正需要的信息，
 | 🧭 学习指南针 | 四个展示主题、学校制度分类、章节导航、学院 variant、学生 PDF | 区分官方文件与学生经验，不把客户端主题当成 API 分类 |
 | 📄 资料阅读 | 资料详情、下载进度、文档打开、重试与链接失效反馈 | 支持 PDF、DOC/DOCX、XLS/XLSX、PPT/PPTX；其他格式或预览失败提供转发/浏览器出口 |
 | 👤 个人中心 | 微信登录、昵称、头像选择与保存、手机号验证入口、收藏、评价、反馈 | Token 仅保存在微信本地；联网、主体配置和实际权限需分别验收 |
+| 🧑‍💻 网页登录确认 | 网页扫码登录时在小程序里确认，或手动输入网页上显示的登录码 | 需要微信登录且手机号已验证；未登录时可在当前页登录 |
 
 📝 **写到一半也不怕丢**：评价按课程保存草稿，反馈支持普通表单与纠错预填分别保存。草稿按账号隔离，仅存本机；超过 7 天不再恢复，并在后续保存时清理。自动保存不代表自动投稿，仍需点击提交。
 
@@ -152,7 +142,7 @@ NKUStudy 负责课程资料、选课参考、评价与学习指南；HiNKU 提�
 - **就地纠错**：指南页可以提交带指南、章节和来源上下文的反馈，不必离开当前页面。
 - **指南搜索**：查找学校指南与学生 PDF 简介，支持分类、类型筛选和近义词匹配。
 
-指南针 AI 支持最多 10 轮、来源卡片、手动登录恢复和按账号隔离的本机会话；仅 develop 环境可显式启用模拟。网站后端已部署并完成微信开发者工具中的实际问答链路验证，手机上的显示与交互仍待验收。分工及证据见[协作记录](./docs/COLLABORATION_PLAN.md)，模拟方法及后端集成见[AI交接](./docs/GUIDE_ASSISTANT_HANDOFF.md)。
+指南针 AI 支持最多 10 轮、来源卡片、手动登录恢复和按账号隔离的本机会话；仅 develop 环境可显式启用模拟。网站后端已部署，客户端已在微信开发者工具中验证过登录、追问、引用及证据不足场景；手机上的显示与交互以负责人验收为准。分工及证据见[协作记录](./docs/COLLABORATION_PLAN.md)，模拟方法及后端集成见[AI交接](./docs/GUIDE_ASSISTANT_HANDOFF.md)。
 
 ## 🏗️ 项目架构
 
@@ -227,14 +217,12 @@ wx.removeStorageSync('nkustudy_api_profile')
 
 ## 🧪 质量检查
 
-2026-10-24 本地 `npm test` 通过，静态门禁为 **29 页面 / 5 Tab**；WXML 检查 **38 文件 / 0 错误**。独立三维地图工程 `npm run build` 通过。AI 自动化使用模拟服务和本地夹具，不代表真实模型、网站部署或真机验收通过。
-
-2026-12-04 拆出地图与指南针 AI 分包、公告改为读取网站后台配置之后，本地 `npm test` 407/407 通过，静态门禁为 **主包 30 页面（含 4 个旧路径转发页）/ 2 分包 4 页面 / 5 Tab**；WXML 检查 **43 文件 / 0 错误**；按源码文件统计主包约 **1708KB**（上限 2048KB，另有约 276KB 已无引用的图片待确认后删除），分包约 452KB 与 133KB。这是磁盘源码口径，开发者工具的包体口径、分包加载和公告配图显示仍待真机验收。
+2026-12-06 本地 `npm test` **466/466 通过**（契约 41、页面 149、搜索与指南 126、内容 58、学习指南针 92）；静态门禁为 **主包 30 页面（含 4 个旧路径转发页）/ 3 分包 5 页面 / 5 Tab**；WXML 检查 **46 文件 / 0 错误**。按源码文件统计，主包约 **1221KB**（上限 2048KB），分包约 **101KB**（指南详情）、**452KB**（校园地图）与 **147KB**（指南针 AI）。这是磁盘源码口径，开发者工具的包体口径、分包加载和预下载是否生效仍需真机验收。自动化测试使用模拟服务和本地夹具，不代表真实模型、网站部署或真机验收通过；独立三维地图工程 `web/campus-map` 的构建不属于本仓库的 `npm test`。
 
 | 命令 | 用途 |
 |---|---|
 | `npm test` | 契约、页面状态、搜索/指南、内容、学习指南针与静态门禁 |
-| `npm run check:miniprogram` | 页面与分包注册、组件引用、JS 语法、相对 require 可解析、分包引用边界、接口所有权和秘密模式检查 |
+| `npm run check:miniprogram` | 页面与分包注册、`app.json` 顶层键不重复、写死的跳转路径已注册、组件引用、JS 语法、相对 require 可解析、分包引用边界、接口所有权和秘密模式检查 |
 | `python scripts/check-wxml.py miniprogram` | 扫描 WXML 结构与常见模板错误 |
 | `npm run release:check` | 在完整本地检查后执行只读生产 `/home` 预检 |
 | `npm run devtools:preview` | 生成微信开发者工具预览 |
@@ -263,12 +251,12 @@ NKU-study-wxapp/
 │  ├─ features/              # 学习指南针等领域模块
 │  ├─ lib/                   # 主包使用的本地搜索库（Fuse.js）
 │  ├─ packages/              # 分包（按需下载，不计入主包）：campus-map、guide-assistant
-│  ├─ pages/                 # 主包页面与 Tab（含 4 个指向分包的旧路径转发页）
+│  ├─ pages/                 # 主包页面与 Tab（含 4 个指向分包的旧路径转发页）；pages/guide-detail 是第三个分包
 │  ├─ services/              # 通用公开 API adapter
 │  └─ utils/                 # 请求、会话、Markdown、搜索等工具
 ├─ web/campus-map/           # 独立津南三维网页，不进入小程序运行包
 ├─ integrations/             # 指南针 AI 参考模块；生产服务在网站仓库
-├─ docs/                     # 契约、验收、交接和协作记录
+├─ docs/                     # 契约、验收、交接和协作记录（入口见 docs/README.md）
 │  ├─ assets/                # 已标注日期的真实模拟器截图
 │  └─ licenses/              # 第三方许可原文
 ├─ scripts/                  # 静态检查、预检、开发者工具与地图手动同步
@@ -298,24 +286,23 @@ NKU-study-wxapp/
 - 不开放管理接口，也不在仓库保存生产凭据。
 - 资料投稿仅打开网站参与页完成；意见反馈保留小程序原生表单，可提交问题与建议并查看处理回复。不提供小程序原生资料上传或投稿表单。
 - 不调用资源举报、独立资源详情或旧课程评价接口。
-- 指南针 AI 的网站后端已部署；开发者工具验证不能代替手机验收，也不代表小程序体验版或正式版已发布。
+- 指南针 AI 的网站后端已部署；自动化测试和开发者工具验证不能代替手机验收。
 - 学生整理内容只作参考，重要事项必须回到最新官方文件确认。
 
 ## 📚 延伸文档
 
+完整清单与每份文档的用途见 [`docs/README.md`](./docs/README.md)。常用的几份：
+
 - [`docs/API.md`](./docs/API.md)：正式公开 API、字段、认证和安全边界
-- [`docs/DATA_MAPPING.md`](./docs/DATA_MAPPING.md)：服务器 DTO 与客户端展示映射
+- [`docs/COLLABORATION_PLAN.md`](./docs/COLLABORATION_PLAN.md)：协作事实、状态与完成定义（任务状态的唯一出处）
 - [`docs/ACCEPTANCE.md`](./docs/ACCEPTANCE.md)：当前阶段发布验收清单
-- [`docs/LEARNING_COMPASS_RELEASE_HANDOFF.md`](./docs/LEARNING_COMPASS_RELEASE_HANDOFF.md)：学习指南针客户端发布交接
-- [`docs/LEARNING_COMPASS_PRODUCTION_ACCEPTANCE_HANDOFF.md`](./docs/LEARNING_COMPASS_PRODUCTION_ACCEPTANCE_HANDOFF.md)：生产 AI 与指南最终验收条件
 - [`docs/GUIDE_ASSISTANT_HANDOFF.md`](./docs/GUIDE_ASSISTANT_HANDOFF.md)：指南针 AI 联调、后端集成与人工验收
-- [`docs/COMMUNITY_SUPPORT_HANDOFF.md`](./docs/COMMUNITY_SUPPORT_HANDOFF.md)：社区花币契约及待验收项
+- [`docs/MP_HTML_SOURCE.md`](./docs/MP_HTML_SOURCE.md)：手册图文阅读组件的来源与许可
 - [`web/campus-map/INTEGRATION.md`](./web/campus-map/INTEGRATION.md)：津南三维网页与小程序接入
-- [`docs/COLLABORATION_PLAN.md`](./docs/COLLABORATION_PLAN.md)：协作事实、状态与完成定义
 
 ## 📜 开源许可
 
-本项目原创代码使用 [MIT License](./LICENSE)。校园地图数据与分类图标保留 NKUwiki 的 [CC BY-NC-SA 4.0 内容许可](./docs/licenses/NKUwiki-LICENSE-CONTENT.md)，上游主题代码使用 [MIT](./docs/licenses/NKUwiki-LICENSE.txt)；来源、适配说明及版本见 [SOURCE.md](./miniprogram/features/campus-map/SOURCE.md)。仓库的 MIT 声明不替代第三方内容、图片或标识各自的许可。
+本项目原创代码使用 [MIT License](./LICENSE)。校园地图数据与分类图标保留 NKUwiki 的 [CC BY-NC-SA 4.0 内容许可](./docs/licenses/NKUwiki-LICENSE-CONTENT.md)，上游主题代码使用 [MIT](./docs/licenses/NKUwiki-LICENSE.txt)；来源、适配说明及版本见 [SOURCE.md](./miniprogram/packages/campus-map/features/campus-map/SOURCE.md)。仓库的 MIT 声明不替代第三方内容、图片或标识各自的许可。
 
 <div align="center">
 

@@ -6,17 +6,23 @@ const { validDownloadUrl } = require('../miniprogram/utils/resource-download')
 
 function transportFixture() {
   const calls = []
+  // /network/access 依次返回：开启限制（带后台配置的标题与正文）、未开启限制。
+  const access = [
+    { campus: false, mode: 'enforced', ip: '203.0.113.9', title: '仅校园网可下', message: '请连接校园网后下载' },
+    { campus: true, mode: 'off', ip: '198.51.100.7' },
+  ]
   return {
     calls,
     async get(path, data, options) {
       calls.push({ method: 'GET', path, data, ...(options ? { options } : {}) })
+      if (path === '/network/access') return access.shift()
       if (path === '/home') return fixtures.home
       if (path === '/courses') return fixtures.courses
       if (path.endsWith('/resources')) return fixtures.resources
       if (path === `/courses/${fixtures.course.id}`) return fixtures.course
       if (path === '/review-groups') return { items: [fixtures.reviewGroup], total: 1 }
       if (path === '/review-groups/group-key') return fixtures.reviewGroup
-      if (path === '/me') return { user: { id: 7, nickname: '小紫', avatar_url: '', has_web_password: true } }
+      if (path === '/me') return { user: { id: 7, nickname: '小紫', avatar_url: '', has_web_password: true, phone_verified: true } }
       if (path === '/me/favorites') return { items: [{ course_id: fixtures.course.id, name: fixtures.course.name, term: '大一上', group: '通识选修课' }], total: 1, page: 1, page_size: 100 }
       if (path === '/me/reviews') return { items: [{ id: 'review-me', course_title: fixtures.course.name, teacher_name: '张老师', rating: 5, body: '正文', status: 'pending' }], total: 1, page: 1, page_size: 100 }
       if (path === '/me/feedback') return { items: [{ id: 'feedback-me', title: '问题', content: '正文', status: 'open' }], total: 1, page: 1, page_size: 100 }
@@ -110,6 +116,7 @@ test('authentication, favorites and personal reviews follow the protected server
   assert.equal(login.expires_in, 2592000)
   assert.equal(user.nickname, '小紫')
   assert.equal(user.has_web_password, true)
+  assert.equal(user.phone_verified, true)
   assert.equal(favorites.total, 1)
   assert.equal(reviews.items[0].status, 'pending')
   assert.equal(feedback.items[0].status, 'open')
@@ -133,6 +140,14 @@ test('download URLs accept only the configured HTTPS resource origin', () => {
   assert.equal(validDownloadUrl('https://resources.nkustudy.top/resources/test.pdf'), true)
   assert.equal(validDownloadUrl('http://resources.nkustudy.top/resources/test.pdf'), false)
   assert.equal(validDownloadUrl('https://example.com/resources/test.pdf'), false)
+})
+
+test('the network check keeps the campus verdict, the mode and the website-configured notice', async () => {
+  const transport = transportFixture()
+  const api = createPublicApi(transport)
+  assert.deepEqual(await api.getNetworkAccess(), { ip: '203.0.113.9', campus: false, mode: 'enforced', title: '仅校园网可下', message: '请连接校园网后下载' })
+  assert.deepEqual(await api.getNetworkAccess(), { ip: '198.51.100.7', campus: true, mode: 'off', title: '', message: '' })
+  assert.deepEqual(transport.calls.map(call => call.path), ['/network/access', '/network/access'])
 })
 
 test('anonymous browsing has zero calls to unsupported or management endpoints', async () => {

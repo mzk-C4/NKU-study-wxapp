@@ -4,7 +4,8 @@ const childProcess = require('node:child_process')
 
 const root = path.resolve(__dirname, '..')
 const miniRoot = path.join(root, 'miniprogram')
-const app = JSON.parse(fs.readFileSync(path.join(miniRoot, 'app.json'), 'utf8'))
+const appSource = fs.readFileSync(path.join(miniRoot, 'app.json'), 'utf8')
+const app = JSON.parse(appSource)
 const pages = [...app.pages, ...(app.subPackages || []).flatMap(group => group.pages.map(page => `${group.root}/${page}`))]
 const failures = []
 
@@ -37,6 +38,11 @@ const packageRoots = subPackages.map(item => String(item.root || '').replace(/\/
 const subPages = subPackages.flatMap((item, index) => (item.pages || []).map(page => `${packageRoots[index]}/${page}`))
 const registeredPages = [...app.pages, ...subPages]
 if (new Set(registeredPages).size !== registeredPages.length) fail('页面重复注册')
+// JSON.parse 遇到重复的键只保留最后一个，而且不报错：app.json 里出现过两个 subPackages，前一个里的页面就没有注册。
+const keyLines = [...appSource.matchAll(/^([ \t]*)"([^"]+)"\s*:/gm)]
+const topIndent = keyLines[0]?.[1]
+const topLevelKeys = keyLines.filter(match => match[1] === topIndent).map(match => match[2])
+for (const key of topLevelKeys.filter((key, index) => topLevelKeys.indexOf(key) !== index)) fail(`app.json 的顶层键重复，后一个会覆盖前一个：${key}`)
 for (const root of packageRoots) {
   if (!root || root.startsWith('/')) fail(`分包 root 必须是不以 / 开头的相对目录：${root}`)
   if (packageRoots.some(other => other !== root && root.startsWith(`${other}/`))) fail(`分包根目录不能嵌套在另一个分包里：${root}`)
@@ -55,8 +61,13 @@ const tabPages = new Set((app.tabBar?.list || []).map(item => item.pagePath))
 for (const page of tabPages) if (!app.pages.includes(page)) fail(`TabBar 页面未注册：${page}`)
 
 // 分包里的文件要等分包下载后才有：主包不能引用分包的 JS 和资源，分包之间也不能互相引用。
-// 分包页面的路由（navigateTo / redirectTo 的 url，都在 <root>/pages/ 下）不受这条限制。
-const packageDirectories = packageRoots.map(root => ({ root, directory: path.join(miniRoot, root) }))
+// 分包页面的路由（navigateTo / redirectTo 的 url）不是文件引用，不受这条限制。
+const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const packageDirectories = packageRoots.map((root, index) => ({
+  root,
+  directory: path.join(miniRoot, root),
+  routes: new RegExp(`/${root}/(?:${subPackages[index].pages.map(escapeRegExp).join('|')})(?=["'\`?])`, 'g')
+}))
 const packageOf = file => packageDirectories.find(item => file === item.directory || file.startsWith(item.directory + path.sep))
 for (const file of walk(miniRoot)) {
   if (!/\.(?:js|wxml|wxss|json|wxs)$/.test(file)) continue
@@ -75,7 +86,23 @@ for (const file of walk(miniRoot)) {
     if (item === owner) continue
     const label = owner ? `分包 ${owner.root} 不能引用分包 ${item.root}` : '主包不能引用分包'
     if (requires.some(target => target === item.directory || target.startsWith(item.directory + path.sep))) fail(`${label}的 JS：${path.relative(root, file)}`)
-    if (new RegExp(`/${item.root}/(?!pages/)`).test(source)) fail(`${label}的文件：${path.relative(root, file)}`)
+    if (new RegExp(`/${item.root}/(?!pages/)`).test(source.replace(item.routes, ''))) fail(`${label}的文件：${path.relative(root, file)}`)
+  }
+}
+
+// 写死的跳转路径必须是注册过的页面：跳到没注册的页面，单元测试发现不了，要到开发者工具里点一遍才看得出失败。
+// project.config.json 里排除出打包的目录（停用的页面）不参与。
+const projectConfig = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'))
+const ignoredByPack = (projectConfig.packOptions?.ignore || []).map(item => ({ type: item.type, value: String(item.value).replace(/\/$/, '') }))
+const isPacked = file => {
+  const relative = path.relative(miniRoot, file).split(path.sep).join('/')
+  return !ignoredByPack.some(item => item.type === 'folder' ? relative.startsWith(`${item.value}/`) : relative === item.value)
+}
+const registered = new Set(registeredPages)
+for (const file of walk(miniRoot)) {
+  if (!/\.(?:js|wxml|json|wxs)$/.test(file) || !isPacked(file)) continue
+  for (const match of fs.readFileSync(file, 'utf8').matchAll(/(?:pages\/[\w-]+|packages\/[\w-]+\/pages\/[\w-]+)\/index/g)) {
+    if (!registered.has(match[0])) fail(`跳转的页面没有注册：${path.relative(root, file)} -> ${match[0]}`)
   }
 }
 
@@ -153,7 +180,6 @@ if (/127\.0\.0\.1|localhost|\d+\.\d+\.\d+\.\d+/.test(apiBaseUrls.join(''))) {
   fail('所有小程序环境均不得使用 localhost 或服务器 IP')
 }
 
-const projectConfig = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8'))
 if (projectConfig.setting?.urlCheck !== true) fail('微信开发者工具必须开启合法域名校验')
 
 const trackedText = walk(root, true).filter(file => !/\.(png|jpg|jpeg|gif|ico)$/i.test(file) && !file.endsWith('runtime.json'))

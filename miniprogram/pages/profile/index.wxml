@@ -119,6 +119,7 @@
     </view>
 
     <view class="card menu section">
+      <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openNetwork"><text>网络检测</text><text>›</text></view>
       <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openFeedback"><text>意见反馈</text><text class="muted">小程序内提交 ›</text></view>
       <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openWebsite"><text>访问 NKUStudy 网站</text><text>›</text></view>
       <view class="menu-row" hover-class="nk-pressed" hover-stay-time="70" bindtap="openAbout"><text>关于 NKUStudy</text><text>›</text></view>

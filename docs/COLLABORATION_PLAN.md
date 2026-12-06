@@ -24,6 +24,12 @@
 >
 > 公告补充基准：2026-12-04（小程序公告改为读取网站后台「内容管理 → 小程序公告」保存的内容，接口 `GET /api/v1/mp/announcements`；网站侧已提交到网站仓库分支 `staging/ui-seo`（`f432490`）、尚未部署，小程序侧已接入并提交到本地分支 `feat/mp-announcements-subpackages`（未推送）。主站上线该接口之前，小程序新版本不显示公告。HiNKU 公告要用的两张图已按原字节上传并校验。详见下方 2026-12-04 公告专节。）
 >
+> 体验版补充基准：2026-12-05（主站已上线 `/mp/announcements`；开发版本 `2.4.3` 已从本地分支 `feat/mp-announcements-subpackages` 上传，包含首页公告修复——首页数据返回时不再清空小程序公告，修复已提交为 `a578d33`，分支已按负责人授权推送。负责人反馈：公众平台已提交，真机上公告、下载、头像正常。详见下方 2026-12-05 一节。）
+>
+> 校园网提示补充基准：2026-12-05（晚）（被校园网限制拦截时的弹窗改为标题与正文都取网站后台的配置，新增网络检测页，开发版本 `2.4.4` 已按负责人授权提交、推送并上传；验证由负责人进行。详见下方「被校园网限制拦截时的弹窗与网络检测页」一节。）
+>
+> 指南详情与登录确认修复基准：2026-12-06（整理仓库时发现两处线上缺陷：`app.json` 有两个 `subPackages` 键，指南详情页从 `2.4.3` 起没有注册；网页登录确认页取错了会话模块，打开即报错。两处已在分支 `feat/mp-announcements-subpackages` 修复（随包版本 `2.4.5`）；开发版本已于 2026-12-06 上午上传，并经 PR #60 合回 `main`。线上版本要等负责人把 `2.4.5` 设为体验版、提交审核并发布之后才不再带这两处缺陷。文档索引见 [`docs/README.md`](./README.md)。详见下方 2026-12-06 一节。）
+>
 > 当前小程序公开契约摘要：[`docs/API.md`](./API.md)
 >
 > 搜索与指南生产 API 历史缺口交接：[`docs/SYK_API_HANDOFF.md`](./SYK_API_HANDOFF.md)（新版正式契约已回交，当前事实以生产 owner 最新 API 文档和本文件为准）
@@ -33,6 +39,57 @@
 > 页面参考：`design/mini-program-ui/index.html`
 
 ## 零、当前交接快照与同步机制
+
+### 2026-12-06 指南详情页没有注册、网页登录确认页失效；仓库清理与文档整理（开发版本 2.4.5 已上传，未提交审核）
+
+- 负责人请求：整理各 GitHub 仓库的文档与说明，检查无用或弃用的代码、文件（重点是小程序仓库），允许新的提交与推送。
+- 发现一（线上缺陷）：合并 `origin/main`（`dbd2733`，2026-12-05）时 `miniprogram/app.json` 里保留了两个 `subPackages` 键。JSON 解析只认最后一个，`pages/guide-detail` 因此没有注册：指南列表、搜索结果、生存手册章节都跳不到指南详情页，详情页自己的分享路径也打不开。证据：解析后的注册页面列表里没有 `pages/guide-detail/index`；`2.4.4` 的上传记录只有 campus-map、guide-assistant 两个分包。影响范围：从 `2.4.3` 起由本分支上传的版本，以及 GitHub `main`（`f96e80c`，PR #59 的合并结果）。此前没有任何检查能发现，因为静态检查和测试都先做 JSON 解析。
+- 发现二（线上缺陷）：`miniprogram/pages/login-confirm/index.js` 从 `services/auth` 取 `authSession`，该模块不导出这个名字，页面 `onLoad` 即抛异常；`ensureLogin` 调用 `loginWechat` 后没有 `saveSession`。网页扫码登录确认自 `714cff2`（2026-09-27）起不可用。同一根因的第三个表现：`services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 都没有保留 `phone_verified`，「我的」页验证成功后下次刷新又退回「去验证」。网站合规记录（网站仓库 `docs/compliance/S1_IDENTITY_REVIEW.md`）写明小程序要补上这个字段，但小程序仓库里从未落地。
+- 改动（随包版本升为 `2.4.5`，提交 `4946237`、`3912f9e`）：
+  - `miniprogram/app.json`：合并为一个 `subPackages`（`pages/guide-detail`、`packages/campus-map`、`packages/guide-assistant`），`pages/guide-detail` 加入「指南」Tab 的 Wi-Fi 预下载。
+  - `scripts/check-miniprogram.js`：新增三项检查——`app.json` 顶层键不得重复；写死的跳转路径必须是注册过的页面（排除出打包的目录不参与）；分包页面路由不算跨分包的文件引用。把新检查放到修复前的代码上运行，会报出重复键和三处跳到未注册的页面。
+  - `miniprogram/pages/login-confirm/index.js`、`index.wxml`：改用 `utils/auth-session`；当页登录后 `saveSession`；手机号验证状态以 `GET /me` 为准，只在网站明确返回未验证时提示（新增 `phoneChecked`）。
+  - `miniprogram/services/public-api.js`、`miniprogram/utils/auth-session.js`：用户信息保留 `phone_verified`（只认布尔值，手机号本身仍不落本机）。契约见 `docs/API.md`「微信登录与个人数据」。
+  - 测试：`test/subpackages.test.js`（按三个分包更新断言，新增 2 项）、新增 `test/login-confirm.test.js`（6 项，并入 `test:pages`）、`test/auth-session.test.js` 与 `test/public-api-contract.test.js`（补 `phone_verified` 断言）、`test/page-state.test.js`（随包版本 `2.4.5`）。
+- 清理（提交 `c87266a`；逐个核对引用后删除，均可从 Git 历史取回）：`miniprogram/assets/home/hinku-preview-release.jpg`（54KB，没有任何引用却一直打进主包）；`scripts/verify-pages.js`（依赖未声明的 `miniprogram-automator`，专项检查的弹窗已在 #50 移除，无法运行）；`project.config.json` 的 `packOptions.ignore` 删掉 8 条指向不存在路径的条目。
+- 文档：`README.md` 更新到 2026-12-06（当前源码状态、分包与包体数字、文档入口、修正 `SOURCE.md` 链接）；新增 `docs/README.md` 文档索引；本文件修正两处 `SOURCE.md` 链接，并去掉指向从未入库文件的链接；`docs/API.md` 补 `phone_verified`。
+- 结果：`npm test` 469 项全部通过（contract 41、pages 152、search-guide 126、content 58、learning-compass 92）；`check:miniprogram` 通过（主包 30 个页面，3 个分包共 5 个页面；主包源码 1221.4 KiB，`pages/guide-detail` 101.1 KiB，`packages/campus-map` 451.9 KiB，`packages/guide-assistant` 147.0 KiB）；WXML 检查 46 文件 0 错误。
+- 未验证（SKIP）：开发者工具、真机、体验版。需要负责人在开发者工具或真机确认：①「指南」Tab 进入任意指南与生存手册章节；② 搜索结果进入指南详情；③「我的」页验证手机号后重新进入仍显示已验证；④ 网页扫码登录确认（需要网站上的登录码）。
+- 提交与推送：按负责人授权（“允许新推送”），代码与文档提交到分支 `feat/mp-announcements-subpackages`（`4946237`、`3912f9e`、`c87266a`、`6c849af`）并推送。
+- 负责人决定（2026-12-06 上午，原话：“上传新版小程序，pr合并，删，移除”）与执行：
+  - **上传**：`release:check` 通过（466 项、静态检查、生产 `/api/v1/home` 只读预检）后，用开发者工具命令行上传开发版本 `2.4.5`（提交 `6c849af`）：总计 1,762,820 字节，主包 1,157,033、campus-map 390,201、guide-assistant 121,004、**pages/guide-detail 94,582**（开发者工具口径）。编译器把指南详情列为第四个包，是它在微信里已经注册的直接证据（`2.4.4` 的回执只有主包和两个分包）。上传的是开发版本，没有设为体验版，也没有提交审核。
+  - **删**（`8fbdd70`）：`miniprogram/pages/submit-resource/`、`pages/submission-status/`（共 8 个文件）与 `miniprogram/assets/branding/launch-logo.png`；`packOptions.ignore` 清空。删掉 3 项只针对原生投稿页的测试，另一项改用搜索页；`test/page-state.test.js` 改为断言两个目录已不存在。`docs/API.md`、`docs/mp-visit-reporting.md` 同步（`/mp/submit-resource` 不再上报）。这些文件本来就不在包里，不影响已上传的 `2.4.5`；需要时从 Git 历史取回。
+  - **移出**（`d977138`）：`docs/assets/video/nkustudy-promo-v2.mp4`（48MB）与封面图、`web/campus-map/reference/` 里两张无引用的图书馆参考图。原文件先复制到仓库外的 `work/archive/NKU-study-wxapp-20261206/`（逐个核对 SHA-256 相同），再从仓库删除；README 的「宣传片」一节随之去掉。移出不影响 Git 历史里的副本，克隆体积不变。没有动的小件：`reports/`（2MB）、`图片和附件/`（4.6MB，多份文档当作截图引用）、`Documents/材料审查报告.md`（418KB）——都有文档引用，要移的话再说一声。
+  - **合回 `main`**：`origin/main` 唯一多出的提交是 PR #59 的压缩合并，内容与分支上的 `dbd2733` 完全相同（两个树逐字节一致），所以先保留分支现状记了一笔合并（`4758261`，树没有变化），再建立 PR #60 合回 `main`（压缩合并，与此前各次相同）。合并后 `main` 带上两处修复、清理与文档。
+  - 之后的结果：`npm test` 466 项通过（contract 41、pages 149、search-guide 126、content 58、learning-compass 92）；`check:miniprogram` 通过，主包源码仍是 1221.4 KiB，已排除 0 KiB。
+- 仍未验证（SKIP）：开发者工具里的人工检查、真机、体验版；把 `2.4.5` 设为体验版、提交审核与发布由负责人决定。本地分支 `feat/syh-course-api`、`feat/syh-ui-v2` 已并入 `origin/main`，可以删除；其余本地分支是否保留由负责人判断。
+
+### 2026-12-05（晚）被校园网限制拦截时的弹窗与网络检测页（开发版本 2.4.4）
+
+- 负责人反馈三个问题（附真机截图）：弹窗下半段的说明是写死的，希望标题和正文都能在网站后台改，以后有新情况也能自己说明；非校园网时点「确定」会反复弹出，只能按返回；希望加一个网络检测页，入口放在「我的」下面，弹窗里再加一个按钮。负责人决定小程序的验证由本人进行。
+- 改动（随包版本升为 `2.4.4`）：
+  - 弹窗：`utils/resource-download.js` 在 `403 CAMPUS_NETWORK_REQUIRED` 时通过页面的 `options.networkAccess` 取 `GET /network/access`，标题与正文只显示网站配置的 `title` 与 `message`，不再追加写死的说明；检测接口失败时用 403 响应里的正文和默认标题「仅校园网可以下载」。按钮改为「网络检测」（进入检测页）与「取消」，弹窗不再触发重试。
+  - 服务：`services/public-api.js` 新增 `getNetworkAccess()`；资料详情页把它交给下载工具。
+  - 新页面 `pages/network/index`（已注册，未被排除打包）：显示出口 IP、是否校园网、下载限制是否开启，开启时原样显示后台配置的标题与正文；有「重新检测」「复制结果」，回到本页时自动重新检测。入口是「我的」菜单的第一行和弹窗的「网络检测」按钮。
+  - 测试：`test/resource-actions.test.js`（重写被拦截的用例，新增兜底与页面接线两项）、新增 `test/network-page.test.js`（5 项，已并入 `test:content`）、`test/public-api-contract.test.js`（新增 1 项）、`test/page-state.test.js`（随包版本改为 `2.4.4`）。契约见 `docs/API.md`「资源下载」。
+- 结果：`npm test` 461 项全部通过（contract 41、pages 146、search-guide 124、content 58、learning-compass 92）；`check:miniprogram` 通过（主包 30 个页面，主包源码 1376.0 KiB）。
+- 未验证（SKIP）：开发者工具与真机，由负责人验证。小程序只连主站，主站的下载限制处于关闭状态；被拦截的流程要主站开启限制、并且在校园网之外（或临时把当前出口段移出名单）才会出现。
+- 网站侧：提示标题 `title` 是网站 2026-12-05 新增的配置（网站仓库提交 `dba9096`），已部署预览环境并核对往返；主站发版之前，这一项在主站后台看不到，小程序用默认标题。正文（`message`）在主站后台原来就能改。
+- 提交与上传：负责人授权（“上传开发版和提交推送 允许”）后，改动已提交并推送到分支 `feat/mp-announcements-subpackages`（`main` 没动，没有建 PR）；开发版本 `2.4.4` 的上传记录见本节末尾。仍未做：真机验收，由负责人进行。
+- 上传（2026-12-05 22:38）：`release:check` 通过（461 项、静态检查、生产 `/api/v1/home` 只读预检）后，用开发者工具命令行上传开发版本 `2.4.4`（提交 `045ba0d`）：总计 1,817,483 字节，主包 1,306,278、campus-map 390,201、guide-assistant 121,004（开发者工具口径）。上传的是开发版本，不是体验版，也没有提交审核；在公众平台把它选为体验版后才能在手机上验证。
+
+### 2026-12-05 开发版本 2.4.3 已上传；验证中发现并修复首页公告被清空
+
+- 负责人授权（“可以，进行上传吧，还是需要先验证一下”）。先按 `npm run release:check` 跑完整本地检查与只读生产预检，再用微信开发者工具的模拟器对主站接口做冒烟，然后在开发者工具里上传开发版本 `2.4.3`（上传包总计 1.7MB：主包 1.2MB、campus-map 381.1KB、guide-assistant 118.2KB，均为开发者工具口径）。**版本号的失误**：第一次上传取了 `package.json` 的 `0.1.2`（npm 包版本），与项目版本号不符——项目版本是 `pages/profile/index.js` 的随包版本 `2.4.3`（见 2026-11-24 一节：“不使用 npm 包版本或微信基础库版本”）；随即用同一个代码包按 `2.4.3` 重新上传。公众平台的开发版本列表里可能还留着 `0.1.2` 那一条，可以删除。这是“上传”，不是“设为体验版”或“提交审核”，后两步由负责人在公众平台操作（见本节末尾）。本节取代下一节末尾“开发者工具、真机、体验版上传均未验证”里的开发者工具与上传两项；真机一项以负责人的反馈为准，验收清单没有逐项勾选。
+- 冒烟中发现并修复的缺陷（修复已提交为 `a578d33`：原提交 `fdacb4b` 只更正了提交说明里的版本号，内容不变；负责人授权提交与推送，分支已推送）：首页数据（`/home`）返回后会调用 `updateAnnouncement(home.announcement)`，把网站首页公告栏的一段文字当成小程序公告去解析，结果是空值；它比 `/mp/announcements` 晚返回时，已经加载好的小程序公告和弹窗一起消失（两个请求谁后返回是随机的，所以时有时无）。这与 `docs/API.md`“2026-12-04 起小程序不再读取 `/home` 的 `announcement`”不一致，是 2026-10-09 留下的旧代码，`origin/main` 上同样存在。修法：删掉这一行（`miniprogram/pages/home/index.js`），并在 `test/home-community.test.js` 增加回归测试（首页数据晚于公告返回时公告仍在、弹窗不被收起；反过来的次序也照常显示）。
+- 验证（开发者工具模拟器、主站真实接口、自动化方式、未登录）：修复前首页公告为空；修复后公告为 1 条（「NKUStudy × HiNKU」，带弹出）且弹窗打开，再取一次首页数据后公告仍在。正常入口直接打开的分包页面（腾讯地图、三维校园、地图选择页、指南针 AI）都能打开，没有脚本报错。
+- 旧路径转发页（拆分包前的四个页面路径，只给以前的分享卡片和收藏用）：当作入口页打开时，四个都能转到对应的分包页面。把转发页从首页压栈打开时，在开发者工具自动化模式下得到 `redirectTo:fail timeout`，之后任何跳转（包括跳主包页面、`reLaunch`）都超时——更像自动化模式的路由锁；应用里没有这种入口（正常入口直接打开分包页，`test/subpackages.test.js` 有保证）。曾试过把跳转挪到 `onReady`，没有改变结果，已撤回，转发页代码与提交版本一致。**负责人决定不再跟进**（2026-12-05）：用旧分享卡片打开转发页的情形没有真机确认。
+- 给以后写冒烟的两点提醒：这次环境里自动化库的 `page.data` 读到的是空对象，要用 `miniProgram.evaluate` 在小程序运行环境里读 `getCurrentPages()`；`miniProgram.navigateTo` 与 `callWxMethod('navigateTo')` 在目标页正常打开时也可能报 `Uncaught [object Object]` 或超时，要以页面栈为准。
+- 结果：`test:contract` 40、`test:pages` 146（新增 1 项）、`test:search-guide` 124、`test:content` 51、`test:learning-compass` 92，合计 453 项全部通过；`check:miniprogram` 通过（主包源码 1367.6KiB）。生产预检 `GET https://nkustudy.top/api/v1/home` 通过。
+- 控制台有一条警告未处理：打开指南针 AI 分包页时出现 `Setting data field "answerMode" to undefined is invalid.`（`setData` 传了 `undefined` 字段），不影响功能，不在本次改动范围内。
+- 负责人反馈（2026-12-05 晚）：公众平台“已提交”；真机上公告（弹窗与图片）、下载、头像正常。这是负责人的反馈，`docs/ACCEPTANCE.md` 的清单没有逐项勾选，复制与手机号验证没有单独反馈。
+- 推送：负责人授权后，分支 `feat/mp-announcements-subpackages` 已推送到 origin（`a578d33` 与其后的文档更正提交）；`main` 没动，没有建 PR。
+- 仍未做：合并进 `main`（需要 PR 与负责人授权）；`docs/ACCEPTANCE.md` 的逐项验收。
 
 ### 2026-12-05 分支已与 GitHub main 同步（合并 main 的 6 个提交）
 
@@ -654,7 +711,7 @@
 
 - 用户确认“地图修好了”，要求继续融合 `packages/wiki-map` 与 `docs/.vitepress/data/map-data.js`。固定核对上游 main `20ad5fcb42de480192df8aa480936f4409d2dc45`，与原 `53db8ef` 相比仍为八里台 42 点、津南 34 点，名称、描述、GCJ02 坐标、分类、图标和图片无变化；同步来源基准与永久 ID 注册表的 revision，既有 1～76 数字 ID 不变。
 - 实现 owner：`miniprogram/features/campus-map/search.js` 适配上游 MiniSearch 7.2.0 的中文单字/二元组、前缀及模糊召回，复用本地文本归一化；加入每个查询词组的连续近似匹配约束，避免原始 OR 搜索“不存在的建筑”也召回大量常见字点位。名称直接命中优先，其余按相关性排序。索引首次搜索时建立，页面继续使用原生腾讯地图；地图启动/重载、布局、校区切换清空查询、收藏/最近时间顺序与导航逻辑保持。
-- 数据与依赖：`scripts/sync-campus-map.js` 支持可选 aliases 数组（校验、trim、去重），当前上游实际没有别名，不声称所有点位支持拼音。官方 npm MiniSearch 7.2.0 tarball SHA-512 已核对，CommonJS 引擎保存在 `miniprogram/lib/minisearch.js`，含完整 MIT 许可头，另存许可副本；NKUwiki MIT 与既有许可证 SHA-256 一致。没有安装网页 Vue/高德 SDK，没有复制网页 Key、增加搜索 API、运行时 GitHub 请求或搜索账号要求。维护边界见 [SOURCE.md](../miniprogram/features/campus-map/SOURCE.md)。
+- 数据与依赖：`scripts/sync-campus-map.js` 支持可选 aliases 数组（校验、trim、去重），当前上游实际没有别名，不声称所有点位支持拼音。官方 npm MiniSearch 7.2.0 tarball SHA-512 已核对，CommonJS 引擎保存在 `miniprogram/lib/minisearch.js`，含完整 MIT 许可头，另存许可副本；NKUwiki MIT 与既有许可证 SHA-256 一致。没有安装网页 Vue/高德 SDK，没有复制网页 Key、增加搜索 API、运行时 GitHub 请求或搜索账号要求。维护边界见 [SOURCE.md](../miniprogram/packages/campus-map/features/campus-map/SOURCE.md)。
 - 自动化 PASS：`node --test test/campus-map-search.test.js test/campus-map.test.js test/local-experience.test.js test/guide-pages.test.js` **61/61**，包括全部 76 个完整名称召回、错字/漏字、组合词、空/无结果、别名/拼音/首字母 fixture、分类名称、查询上限、别名非法输入、常用/最近交集、地图重载以及微信 JS-only 模块加载后的实际搜索。新专项已纳入 `test:search-guide`。首次新增测试将已有分类键 `sports` 误写成 `sport`，修正测试数据后通过；没有更改真实分类或放宽搜索逻辑来掩盖错误。
 - 静态 PASS：新增/修改业务 JS 语法检查，`node scripts/check-miniprogram.js` 为 26 页面/5 Tab，`python scripts/check-wxml.py miniprogram/pages/campus-map` 为 1 文件/0 错误；scoped diff 空白检查通过。固定上游数据 dry-run 无增删变化，执行生成后业务数据及 17 个图标无语义差异。未重复运行全量测试、CI 或生产请求。
 - 开发者工具 PASS：从指南真实地图按钮进入，搜索“图书官”首项为八里台图书馆，腾讯底图正常；切到津南搜索“图书 自习”只返回津南校区图书馆（1 marker），点击后标记、名称气泡、详情、导航按钮可见；“不存在的建筑”显示空态，再点“查看本校区全部地点”恢复 34 点/34 markers，query 清空、mapError 为 false。当前 error 关键词控制台结果为空。首次自动化连接因项目未打开/启动超时未计入通过，开窗并核实当前页后继续正常验证；未改代理、域名校验、设备或字体设置。
@@ -722,7 +779,7 @@
 - 授权与范围：本聊天用户在 10 月 5 日计划后明确“开始实施吧”，随后反馈“校园地图现在好像又打不开了”。继续实施原生地图更新，同时优先处理本次启动故障；独立聊天停止新视觉稿的要求保持不变，没有落地 `design/nku-study-v2/`，也未改动其他聊天的资料入口修复或配置。
 - 故障根因及修复：本轮初版页面直接 `require('../../features/campus-map/source.json')`；Node 测试允许该写法，但小程序实际报 `module 'features/campus-map/source.json.js' is not defined`，页面初始化中断。改为 `source.js` 的 CommonJS 导出，同步脚本也生成 JS；删除本轮生成的旧 JSON，并新增模拟微信 JS-only 模块加载器的启动回归。此故障由本轮改动引入，已向用户说明；不是本次腾讯底图网络失败。
 - 已实现：同步固定上游版本的 17 类配色/图标（PNG 合计约 49KB），76 个点位的名称、说明和 GCJ02 坐标保持；只有当前校区实际有点位的类别展示。顶部两行（校区/分类选择、搜索），新增搜索清空与原生分类 picker，列表/详情可以收起；短介绍不保留固定空白，长图文内部滚动，导航按钮和 cure 学长项目组致谢常驻。选中 marker 放大/置顶，筛选适配视野，常用模式移除选中点时保留其标记直至关闭详情。
-- 来源与兼容：增加主楼相关文章复制入口、多图字段适配、来源/贡献者弹窗和许可说明；未假定 NKUwiki 已配置为小程序业务域名。新增手动同步脚本及永久数字 ID 注册表；不执行远程脚本，不在用户打开页面时请求 GitHub。原有 1～76 ID 和本机常用/最近键名保留，常用容量随可用点位数增长，最近仍最多 12 处。来源维护方式见 [SOURCE.md](../miniprogram/features/campus-map/SOURCE.md)。
+- 来源与兼容：增加主楼相关文章复制入口、多图字段适配、来源/贡献者弹窗和许可说明；未假定 NKUwiki 已配置为小程序业务域名。新增手动同步脚本及永久数字 ID 注册表；不执行远程脚本，不在用户打开页面时请求 GitHub。原有 1～76 ID 和本机常用/最近键名保留，常用容量随可用点位数增长，最近仍最多 12 处。来源维护方式见 [SOURCE.md](../miniprogram/packages/campus-map/features/campus-map/SOURCE.md)。
 - 自动化 PASS：`node --test test/campus-map.test.js test/local-experience.test.js test/guide-pages.test.js` 53/53；覆盖模块加载、ID 重排/删除/新增、图标资源、筛选视野、选中标记、存储增长、键盘状态、图文和异常输入。`node scripts/check-miniprogram.js` 为 26 页面/5 Tab，`python scripts/check-wxml.py miniprogram/pages/campus-map` 为 1 文件/0 错误，地图改动 scoped diff 空白检查通过。同步脚本对固定版本再次 dry-run 为 76 点、无增删/字段变化；未重复运行全量测试或生产请求。
 - 模拟器 PASS：真实从指南按钮进入地图；八里台 42 点、津南 34 点及分类图标可见，津南重载后底图恢复；主楼选中气泡、简要详情、图片展开和底部导航按钮可见。390px 宽度列表状态地图由此前约 305px 增至约 391px。320×568 设备详情和展开图文无底部按钮裁切；23px 字号设置返回值已读取，列表仍可见，但不将其等同于真机字体适配验收。搜索不存在的地点返回空列表，清空后恢复，列表收起/展开状态读取 true/false。重新进入页面后 error 关键词日志为空；该结果只表示当前匹配日志无错误，不覆盖其他页面所有历史日志。
 - 截图：[八里台 390px](./assets/campus-map-20261008/balitai-390.jpg)、[津南重载后 390px](./assets/campus-map-20261008/jinnan-390.jpg)、[展开详情 390px](./assets/campus-map-20261008/detail-390.jpg)、[展开详情 320px](./assets/campus-map-20261008/detail-320.jpg)。设备切换会重启小程序，期间 CLI 超时或首页过渡截图不计入通过证据；未通过反复修改代码处理工具连接暂态。
@@ -1764,7 +1821,7 @@
 ## 四十一、2026-08-24 全量内容批量整理提示词
 
 - 产品负责人决定优先将学习指南针的详细内容全部整理好，五分类和AI请求/响应仍保持本地先验证，后端交接继续后置。
-- 已生成[`docs/LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md`](./LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md)，供新任务一次性执行39项覆盖设计、候选指南成文、转专业29份材料结构化和本地内容校验。
+- 已生成`docs/LEARNING_COMPASS_FULL_CONTENT_DISTILLATION_PROMPT.md`，供新任务一次性执行39项覆盖设计、候选指南成文、转专业29份材料结构化和本地内容校验。（2026-12-06 更正：该文件从未提交进仓库，原先的链接是失效的；现行的各阶段提示词见 [docs/README.md](./README.md)。）
 - 提示词不强制39题对应39篇指南；要求先按学生任务合并，再以`CONTENT_COVERAGE_MATRIX.md`证明39项全部有去向。
 - 现有5篇本地published原样锁定；新指南批量进入`review`，不逐篇停下审批，最终只保留一次产品负责人总审。
 - 自修1项继续`blocked`，3项主动后置继续`deferred`；不用搜索、培养方案、课程资料或模型记忆猜测补齐。

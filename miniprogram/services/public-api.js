@@ -397,6 +397,21 @@ function mapDownloadUrl(rawData) {
   }
 }
 
+/**
+ * GET /network/access 的结果：当前出口是否校园网、网站是否开启下载限制。
+ * 网站开启限制时带后台配置的提示标题 title 与正文 message，页面原样展示，不再拼接写死的说明。
+ */
+function mapNetworkAccess(rawData) {
+  const raw = rawData && typeof rawData === 'object' ? rawData : {}
+  return {
+    ip: toText(raw.ip),
+    campus: raw.campus === true,
+    mode: raw.mode === 'enforced' ? 'enforced' : 'off',
+    title: toText(raw.title),
+    message: toText(raw.message)
+  }
+}
+
 function mapReviewItem(rawItem, groupKey) {
   const raw = rawItem && typeof rawItem === 'object' ? rawItem : {}
   return {
@@ -448,6 +463,8 @@ function mapUser(rawUser) {
     nickname: toText(raw.nickname).slice(0, 32),
     avatar_url: validatePublicHttpsUrl(raw.avatar_url),
     has_web_password: raw.has_web_password === true,
+    // 服务器用它决定能否确认网页登录、发布公开内容：「我的」页和登录确认页都要显示真实状态。
+    phone_verified: raw.phone_verified === true,
     created_at: raw.created_at || null,
     last_login_at: raw.last_login_at || null
   }
@@ -629,6 +646,9 @@ function createPublicApi(client = request, options = {}) {
     // path 原样传列表里的公开直链；wx.request 负责整体编码一次，不要在这里先编码。
     async getDownloadUrl(courseUid, downloadUrl) {
       return mapDownloadUrl(await client.get('/resources/download-url', { course: courseUid, path: downloadUrl }, { timeout: 10000 }))
+    },
+    async getNetworkAccess() {
+      return mapNetworkAccess(await client.get('/network/access'))
     },
     async getReviewGroups() {
       if (isReference) return unavailableReferenceResult()

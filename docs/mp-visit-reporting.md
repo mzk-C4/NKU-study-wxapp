@@ -28,7 +28,6 @@ Content-Type: application/json
 | 课程资料 | `/mp/course-resources` | |
 | 课程评价 | `/mp/course-reviews` | |
 | 指南详情 | `/mp/guide-detail` | |
-| 分享资料 | `/mp/submit-resource` | |
 | 写评价 | `/mp/write-review` | |
 
 设计稿中的「资料详情」页在当前架构下并入课程资料页，不单独上报。

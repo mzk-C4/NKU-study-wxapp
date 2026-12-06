@@ -92,7 +92,8 @@ registerThemedPage({
       const home = await publicApi.getHome()
       if (this.unloaded) return
       communitySupport.setPublic(home.community_support)
-      this.updateAnnouncement(home.announcement)
+      // /home 的 announcement 是网站首页公告栏的一段文字，不是小程序公告（docs/API.md）；小程序公告只来自 /mp/announcements。
+      // 2026-12-04 之前这里把它也交给 updateAnnouncement：它比公告接口晚返回时，会把已经加载好的小程序公告清空。
       this.setData({ home, latestUpdates: this.buildUpdates(home.latest_updates), loading: false, error: '' })
     } catch (error) {
       if (!this.unloaded) communitySupport.setPublic(null)

@@ -27,11 +27,9 @@
     "pages/history/index",
     "pages/my-reviews/index",
     "pages/about/index",
+    "pages/network/index",
     "pages/donate/index",
     "pages/login-confirm/index"
-  ],
-  "subPackages": [
-    { "root": "pages/guide-detail", "pages": ["index"] }
   ],
   "window": {
     "navigationBarTitleText": "NKUStudy",
@@ -80,6 +78,12 @@
   },
   "subPackages": [
     {
+      "root": "pages/guide-detail",
+      "pages": [
+        "index"
+      ]
+    },
+    {
       "root": "packages/campus-map",
       "pages": [
         "pages/campus-map-select/index",
@@ -97,7 +101,7 @@
   "preloadRule": {
     "pages/guides/index": {
       "network": "wifi",
-      "packages": ["packages/guide-assistant", "packages/campus-map"]
+      "packages": ["packages/guide-assistant", "packages/campus-map", "pages/guide-detail"]
     }
   },
   "usingComponents": {
