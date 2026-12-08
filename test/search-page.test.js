@@ -171,6 +171,26 @@ test('initial load fetches one search-index snapshot and later input stays local
   assert.equal(page.data.indexVersion, 'fixture-v1')
 })
 
+test('a URL-encoded keyword is decoded once; plain keywords and bare percent signs are left alone', async t => {
+  replaceMethod(t, publicApi, 'getSearchIndex', async () => indexSnapshot(chemistryItems))
+  replaceMethod(t, publicApi, 'getCourses', async () => courseResult([], { facets: { groups: [], terms: [], tags: [], assessments: [] } }))
+
+  const encoded = createPage()
+  await encoded.onLoad({ q: encodeURIComponent('化学实验') })
+  assert.equal(encoded.data.query, '化学实验', '带关键词的链接进入时还原成原文')
+
+  const plain = createPage()
+  await plain.onLoad({ q: '化学实验' })
+  assert.equal(plain.data.query, '化学实验', '微信已经解码过时不再解码')
+
+  const percent = createPage()
+  await percent.onLoad({ q: '100%满意的课' })
+  assert.equal(percent.data.query, '100%满意的课', '百分号后面不是十六进制，不是编码')
+
+  const empty = createPage()
+  await empty.onLoad({})
+  assert.equal(empty.data.query, '')
+})
 test('four result types expose counts and collision-safe type:id keys', async t => {
   replaceMethod(t, publicApi, 'getSearchIndex', async () => indexSnapshot(chemistryItems))
   replaceMethod(t, publicApi, 'getCourses', async () => courseResult([]))

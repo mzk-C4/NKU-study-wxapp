@@ -183,6 +183,41 @@ test('course_title deep link skips the picker and submits to that group', async 
   assert.equal(fakeApi.lastSubmit.course_title, '3D 打印及应用')
 })
 
+test('a URL-encoded course_title from an existing review group is decoded, shown as the real name and matched with its teachers', async () => {
+  // 从历史评价组进入时，course-reviews 页用 encodeURIComponent 传课程名；参数到本页时可能仍是编码的（如「网球初级」）。
+  const encoded = encodeURIComponent('网球初级')
+  assert.notEqual(encoded, '网球初级')
+  const page = makePage(fakeApi({
+    getReviewGroups: async () => ({
+      items: [
+        { group_key: 't1', course_name: '网球初级', teacher_name: '郭汶豪', review_count: 3, matched: false },
+        { group_key: 't2', course_name: '网球初级', teacher_name: '马春波', review_count: 1, matched: false }
+      ]
+    })
+  }))
+  page.onLoad({ course_title: encoded })
+  assert.equal(page.data.groupCourseTitle, '网球初级', '解码后才是课程名')
+  assert.equal(page.data.isGroupMode, true)
+  await page.prepare()
+  assert.equal(page.data.pickerMode, false)
+  assert.equal(page.data.course.name, '网球初级', '页面上显示的是课程名，不是一串百分号编码')
+  assert.deepEqual(page.data.teacherOptions, ['郭汶豪', '马春波'], '能识别出这门课已有评价的老师')
+  page.setData({ teacher: '郭汶豪', rating: 5, body: '老师讲得很细，入门足够了。' })
+  await page.submit()
+  assert.equal(fakeApi.lastSubmit.course_title, '网球初级', '提交给服务器的也是解码后的课程名')
+})
+
+test('course titles that are already decoded, or that merely contain a percent sign, are left alone', async () => {
+  for (const title of ['3D 打印及应用', 'C++程序设计', '100%满意的课', '50%off 与 %zz 这类不是编码的写法']) {
+    const page = makePage(fakeApi())
+    page.onLoad({ course_title: title })
+    assert.equal(page.data.groupCourseTitle, title, title)
+  }
+  const plus = makePage(fakeApi())
+  plus.onLoad({ course_title: 'C%2B%2B%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1' })
+  assert.equal(plus.data.groupCourseTitle, 'C++程序设计', '编码过的加号也能还原')
+})
+
 test('course_id flow keeps original course_id submission', async () => {
   const api = fakeApi()
   const page = makePage(api)
