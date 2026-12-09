@@ -27,6 +27,14 @@ function boundedQuery(value) {
   return normalizeBoundedSearchText(value)
 }
 
+// 页面参数有两种可能：微信已经解码过，或者仍是 encodeURIComponent 之后的样子（各平台、各入口不一致）。
+// 只在看起来还是编码时解码一次；解不出来（比如关键词里本来就有 %）就原样使用。
+function decodePageOption(value) {
+  const text = typeof value === 'string' ? value : ''
+  if (!/%[0-9A-Fa-f]{2}/.test(text)) return text
+  try { return decodeURIComponent(text) } catch (_) { return text }
+}
+
 function hasActiveFilters(data) {
   return ['term', 'group', 'tag', 'assessment'].some(key => Boolean(data[key]))
 }
@@ -139,7 +147,7 @@ registerThemedPage({
     this._requestId = 0
     this._indexRequestId = 0
     this._matchedResults = []
-    const query = String(options.q == null ? '' : options.q).slice(0, 80)
+    const query = decodePageOption(options.q).slice(0, 80)
     this.setData({ query, searchHistory: local.readHistory() })
     const indexPromise = this.loadSearchIndex()
     const facetsPromise = this.loadFacetOptions()

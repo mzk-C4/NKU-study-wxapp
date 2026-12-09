@@ -7,6 +7,15 @@ const drafts = require('../../utils/form-draft')
 
 const PICKER_LIMIT = 30
 
+// 页面参数有两种可能：微信已经解码过，或者仍是 encodeURIComponent 之后的样子（各平台、各入口不一致）。
+// 从历史评价组进入时 course_title 是编码后传进来的，不解码就会把「%E7%BD%91…」当作课程名显示，也匹配不到已有评价的老师。
+// 只在看起来还是编码时解码一次；解不出来（比如课程名里本来就有 %）就原样使用。
+function decodePageOption(value) {
+  const text = typeof value === 'string' ? value : ''
+  if (!/%[0-9A-Fa-f]{2}/.test(text)) return text
+  try { return decodeURIComponent(text) } catch (_) { return text }
+}
+
 function aggregateReviewStats(groups) {
   const map = new Map()
   for (const group of groups) {
@@ -160,10 +169,11 @@ function createWriteReviewPage(api = publicApi) {
     this._reviewSubmitted = false
     this._isUnloaded = false
     reportVisit('/mp/write-review')
+    const courseTitle = decodePageOption(options.course_title)
     this.setData({
-      courseId: options.course_id || '',
-      groupCourseTitle: options.course_title || '',
-      isGroupMode: Boolean(options.course_title) && !options.course_id
+      courseId: decodePageOption(options.course_id),
+      groupCourseTitle: courseTitle,
+      isGroupMode: Boolean(courseTitle) && !options.course_id
     })
     this.startDraft()
     this.prepare()
