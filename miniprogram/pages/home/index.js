@@ -6,6 +6,7 @@ const { publicApi } = require('../../services/public-api')
 const navigation = require('../../utils/navigation')
 const { HOME_SLIDES } = require('../../features/home-carousel')
 const { homeAnnouncementView, createAnnouncementReader, createAnnouncementLoader } = require('../../features/home-announcement')
+const { createCollaboratorsLoader } = require('../../features/home-collaborators')
 const { openHinku } = require('../../utils/partner-mini-program')
 const { createIntroController } = require('../../features/launch-intro')
 const communitySupport = require('../../features/community-support/index')
@@ -27,16 +28,10 @@ registerThemedPage({
     latestUpdates: [],
     announcement: null,
     announcementOpen: false,
-    collaborators: [
-      { id: 'mzk', name: '马兆坤', identity: '2512538', account: 'M_zepher_king' },
-      { id: 'nkulife', name: '南开指南针', identity: 'nkulife_', account: 'guideNO1' },
-      { id: 'shview', name: 'Shview', identity: '', account: 'sh465431276adas@outlook.com' },
-      { id: 'hxr', name: '洪修睿', identity: '2513326', account: 'Code-your-Adm' },
-      { id: 'dyx', name: '丁宇鑫', identity: '2512100', account: 'wenjiandehuayecai' },
-      { id: 'k', name: 'K', identity: '2511144', account: 'qklzhenhc@icloud.com' },
-      { id: 'cure', name: 'cure', identity: 'nkuwiki合作方', account: '' },
-      { id: 'wsy', name: '王绅右', identity: '2513137', account: 'yhqkwxs' }
-    ]
+    // 主页底部的协作者名单：网站后台保存的内容，加载后才有（见 features/home-collaborators.js）；拿不到名单时这一块不显示。
+    collaborators: [],
+    collaboratorsTitle: '协作者',
+    collaboratorsSubtitle: ''
   },
 
   onLoad() {
@@ -47,16 +42,19 @@ registerThemedPage({
     }
     this.announcementReader = createAnnouncementReader(wx)
     this.announcementLoader = createAnnouncementLoader(publicApi, wx)
+    this.collaboratorsLoader = createCollaboratorsLoader(publicApi, wx)
     this.homeStarted = true
     this.loadSiteStatus(reportVisit('/mp/home'), true)
     this.loadHome()
     this.loadAnnouncements()
+    this.loadCollaborators()
   },
   onShow() {
     this.setData({ carouselVisible: true })
     this.refreshSiteStatus()
     if (this.homeStarted && !this.homeRequest) this.loadHome(true)
     if (this.homeStarted && !this.announcementRequest) this.loadAnnouncements()
+    if (this.homeStarted && !this.collaboratorsRequest) this.loadCollaborators()
   },
   onHide() { this.skipIntro(); this.setData({ carouselVisible: false, carouselTouching: false }) },
   onUnload() { this.skipIntro(); this.unloaded = true; this.setData({ carouselVisible: false }) },
@@ -64,6 +62,7 @@ registerThemedPage({
   onPullDownRefresh() {
     this.loadSiteStatus(getVisitStats())
     this.loadAnnouncements()
+    this.loadCollaborators()
     this.loadHome().finally(() => wx.stopPullDownRefresh())
   },
 
@@ -119,6 +118,16 @@ registerThemedPage({
     this.setData({ announcement, announcementOpen: Boolean(this.data.announcementOpen || unread) })
   },
   openAnnouncement() { if (this.data.announcement) this.setData({ announcementOpen: true }) },
+  // 协作者名单与首页其他内容分开请求，拿不到不影响其他部分。加载器自己处理失败（退回本机缓存），不会抛错。
+  loadCollaborators() {
+    if (this.collaboratorsRequest) return this.collaboratorsRequest
+    if (!this.collaboratorsLoader) return Promise.resolve()
+    this.collaboratorsRequest = (async () => { try {
+      const list = await this.collaboratorsLoader.load()
+      if (!this.unloaded && list) this.setData({ collaborators: list.items, collaboratorsTitle: list.title, collaboratorsSubtitle: list.subtitle })
+    } finally { this.collaboratorsRequest = null } })()
+    return this.collaboratorsRequest
+  },
   closeAnnouncement() {
     if (this.announcementReader) this.announcementReader.dismiss(this.data.announcement)
     this.setData({ announcementOpen: false })

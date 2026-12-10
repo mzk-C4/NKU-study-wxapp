@@ -352,6 +352,18 @@ function mapMpAnnouncements(rawData) {
   }
 }
 
+// 小程序主页底部的协作者名单：网站后台保存的内容，只保留公开字段；名称为空的项不显示。
+function mapMpCollaborators(rawData) {
+  const raw = rawData && typeof rawData === 'object' ? rawData : {}
+  const items = (Array.isArray(raw.items) ? raw.items : []).map(item => ({
+    id: toText(item && item.id),
+    name: toText(item && item.name),
+    identity: toText(item && item.identity),
+    account: toText(item && item.account)
+  })).filter(item => item.name)
+  return { revision: toText(raw.revision), title: toText(raw.title), subtitle: toText(raw.subtitle), items }
+}
+
 function mapResource(rawResource) {
   const raw = rawResource && typeof rawResource === 'object' ? rawResource : {}
   const downloadUrl = validateResourceDownloadUrl(raw.download_url)
@@ -603,6 +615,10 @@ function createPublicApi(client = request, options = {}) {
     async getMpAnnouncements() {
       if (isReference) return { revision: '', items: [] }
       return mapMpAnnouncements(await client.get('/mp/announcements'))
+    },
+    async getMpCollaborators() {
+      if (isReference) return { revision: '', title: '', subtitle: '', items: [] }
+      return mapMpCollaborators(await client.get('/mp/collaborators'))
     },
     async getSearchIndex() {
       return mapSearchIndex(await client.get('/search-index'))
@@ -863,6 +879,7 @@ module.exports = Object.assign(publicApi, {
   mapCourseList,
   mapHome,
   mapMpAnnouncements,
+  mapMpCollaborators,
   mapSearchIndexItem,
   mapSearchIndex,
   mapGuideSummary,

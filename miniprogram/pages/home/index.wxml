@@ -64,10 +64,10 @@
         <view class="update-more">查看课程 ›</view>
       </view>
     </view>
-    <view class="collaborators section" aria-label="协作者名单">
+    <view class="collaborators section" wx:if="{{collaborators.length}}" aria-label="协作者名单">
       <view class="collaborators-head">
-        <view class="collaborators-title">协作者</view>
-        <view class="collaborators-subtitle">感谢共同参与建设</view>
+        <view class="collaborators-title">{{collaboratorsTitle}}</view>
+        <view class="collaborators-subtitle" wx:if="{{collaboratorsSubtitle}}">{{collaboratorsSubtitle}}</view>
       </view>
       <view class="collaborator-row" wx:for="{{collaborators}}" wx:key="id">
         <view class="collaborator-name">{{item.name}}</view>
