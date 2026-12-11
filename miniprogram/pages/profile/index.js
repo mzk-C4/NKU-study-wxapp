@@ -5,7 +5,7 @@ const { publicApi, validateAvatarUrl } = require('../../services/public-api')
 const authSession = require('../../utils/auth-session')
 const learningProfile = require('../../utils/learning-profile')
 
-const PACKAGED_MINIPROGRAM_VERSION = '2.4.6'
+const PACKAGED_MINIPROGRAM_VERSION = '2.4.7'
 
 function readMiniProgramVersion() {
   try {

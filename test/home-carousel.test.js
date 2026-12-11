@@ -42,18 +42,11 @@ test('home replaces hot courses with accessible swiper while retaining existing 
   for (const retained of ['siteStatus', '最近更新', 'collaborators', '津ICP备2026009194号-3']) assert.ok(template.includes(retained))
   assert.ok(template.indexOf('<swiper ') < template.indexOf('<block wx:if="{{!loading'))
   const page = loadPage('home')
-  assert.deepEqual(page.data.collaborators.find(item => item.id === 'k'), {
-    id: 'k', name: 'K', identity: '2511144', account: 'qklzhenhc@icloud.com'
-  })
-  assert.deepEqual(page.data.collaborators.find(item => item.id === 'cure'), {
-    id: 'cure', name: 'cure', identity: 'nkuwiki合作方', account: ''
-  })
-  assert.deepEqual(page.data.collaborators.find(item => item.id === 'wsy'), {
-    id: 'wsy', name: '王绅右', identity: '2513137', account: 'yhqkwxs'
-  })
-  assert.equal(page.data.collaborators.length, 8)
-  assert.equal(new Set(page.data.collaborators.map(item => item.id)).size, 8)
-  assert.equal(page.data.collaborators.some(item => item.name === '刘铠嘉'), false)
+  // 协作者名单不再写在小程序代码里：初始为空（这一块不显示），由首页加载时读取网站后台保存的名单（见 home-collaborators.test.js）。
+  assert.deepEqual(page.data.collaborators, [])
+  assert.equal(page.data.collaboratorsTitle, '协作者')
+  assert.match(template, /class="collaborators section" wx:if="\{\{collaborators\.length\}\}"/)
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'miniprogram/pages/home/index.js'), 'utf8'), /马兆坤|南开指南针|洪修睿|丁宇鑫|王绅右/)
 })
 
 test('carousel stops when hidden or touched and preserves explicit pause across visits', () => {

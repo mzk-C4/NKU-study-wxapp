@@ -566,13 +566,14 @@ test('home quick-grid removed, search compact', () => {
   assert.ok(!source.includes('搜索课程、教师或关键词'), 'search placeholder should be short')
 })
 
-test('home footer lists every collaborator before the non-official disclaimer', () => {
+test('home footer renders the collaborator list before the non-official disclaimer', () => {
   const template = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/home/index.wxml'), 'utf8')
   const source = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/home/index.js'), 'utf8')
   const style = fs.readFileSync(path.join(projectRoot, 'miniprogram/pages/home/index.wxss'), 'utf8')
 
-  for (const value of ['马兆坤', '2512538', 'M_zepher_king', '南开指南针', 'nkulife_', 'guideNO1', 'Shview', 'sh465431276adas@outlook.com', '洪修睿', '2513326', 'Code-your-Adm', '丁宇鑫', '2512100', 'wenjiandehuayecai']) {
-    assert.equal(source.includes(value), true, `missing collaborator field: ${value}`)
+  // 名单由网站后台保存、首页加载时读取（见 home-collaborators.test.js）；小程序代码里不再写死人名、学号和联系方式。
+  for (const value of ['马兆坤', '2512538', 'M_zepher_king', '南开指南针', 'nkulife_', 'guideNO1', 'sh465431276adas@outlook.com', '洪修睿', '2513326', 'Code-your-Adm', '丁宇鑫', '2512100', 'wenjiandehuayecai']) {
+    assert.equal(source.includes(value), false, `collaborator should not be hard-coded: ${value}`)
   }
   assert.ok(template.indexOf('class="collaborators section"') < template.indexOf('学生共建 · 非南开大学官方平台'))
   assert.match(template, /wx:for="\{\{collaborators\}\}"[^>]*wx:key="id"/)
