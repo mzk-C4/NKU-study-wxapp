@@ -44,6 +44,16 @@
 
 ## 零、当前交接快照与同步机制
 
+### 2026-12-11 下午：PR #62 已合并进 main（squash，合并提交 `8cdf9a0`）
+
+- 负责人 2026-12-11 下午对「PR #62 还没合并，等你在 GitHub 上点」回复「允许你点」。
+- 合并前读回：open、没有冲突、不要求评审、CI「All checks have passed」（1 successful）；仓库只开放 squash 合并。
+- 用负责人已登录的浏览器执行：先点「Squash and merge」，读回确认框（只有「Confirm squash and merge」「Cancel」，没有勾选项），再点「Confirm squash and merge」。
+- 合并后读回：PR 状态 merged；GitHub 接口确认 `merged_at` 2026-12-11T05:56:47Z（北京时间 13:56），合并提交 `8cdf9a0`，PR 的 head 是 `68beb3d`。`origin/main` 现在是 `8cdf9a0`，标题「主页底部的协作者名单改为读网站后台；随包版本 2.4.7 (#62)」。
+- 说明：GitHub 自动生成的合并说明正文里列了这个分支相对 `main` 的一长串旧提交（因为 `main` 之前只收 squash 合并）。合并进去的内容就是 `main` 与分支之间的差异，即本轮的改动（协作者名单改为读接口、随包版本 2.4.7、文档）。
+- 分支 `feat/mp-announcements-subpackages` 还在，没有删除（删分支不在这次授权里）。分支与 `main` 之后会再次分叉（`main` 多了一个 squash 提交），下次建 PR 前照例先把 `origin/main` 合进分支。
+- 还差：审核通过后在公众平台点「发布」；发布后在真机上看主页底部的名单与网站后台是否一致。
+
 ### 2026-12-11 中午：开发版本 2.4.7 已提交审核（审核中）
 
 - 负责人 2026-12-11 中午回复「微信已登录」后，接着做上一节没做完的两步。
