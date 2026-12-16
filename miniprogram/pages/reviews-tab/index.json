@@ -1,1 +1,1 @@
-{ "usingComponents": {}, "navigationBarTitleText": "评价" }
+{ "usingComponents": {}, "navigationBarTitleText": "评价", "enablePullDownRefresh": true }

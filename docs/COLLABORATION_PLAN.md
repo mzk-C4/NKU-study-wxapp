@@ -34,6 +34,8 @@
 >
 > 主页协作者名单基准：2026-12-10（负责人的要求：「小程序主页底部有小程序开发者名单，改成在网页端可以外部改而不是硬编码」。名单原来写死在 `pages/home/index.js`，现改为读网站后台保存的名单（`GET /mp/collaborators`）。负责人 12-10 晚授权「网站侧发主站」「名单原样存入」「小程序侧提交推送」，三件都已完成：网站侧已发到主站（网站仓库第九次发版 `c3d5d95`），主站后台已存入与小程序现在显示的一致的名单（8 位）；小程序侧的改动已提交并推送分支 `feat/mp-announcements-subpackages`；12-11 凌晨按授权把随包版本升为 `2.4.7` 并上传了开发版本 `2.4.7`，**没有设为体验版、没有提交审核**，分支上的改动也还没有合回 `main`（PR 未建）。发布条件已满足（主站接口已上线、名单已保存）。本地 476 项测试通过，未在开发者工具、真机验证。详见下方 2026-12-10 一节。）
 >
+> 四项修复基准：2026-12-14（课程页不再把两遍全量课程放进 `setData`；注销账号区分「已注销」与「账号已停用、部分资料仍在清理中」，并在清登录态之前清掉本机的评价/反馈草稿和指南助手对话历史；首页、资料、评价、问题反馈四页开启下拉刷新；选头像与手机号补上隐私授权的兜底提示。**2026-12-16 负责人授权上传 git（「小程序源码上传git」）：已提交并推送到分支 `fix/course-setdata-logout-pull-refresh`**；没有建 PR、没有合并、没有上传体验版或提交审核，这几步仍由负责人决定。本地 `npm test` 492/492（2026-12-14、2026-12-16 各复跑一次，结果相同）；**没有在微信开发者工具、真机、体验版验证**；隐私失败时 `errMsg` 的实际文案本机没有核对（服务端排队响应的形态已对照网站服务端核对）。详见下方 2026-12-14 一节。）
+>
 > 当前小程序公开契约摘要：[`docs/API.md`](./API.md)
 >
 > 搜索与指南生产 API 历史缺口交接：[`docs/SYK_API_HANDOFF.md`](./SYK_API_HANDOFF.md)（新版正式契约已回交，当前事实以生产 owner 最新 API 文档和本文件为准）
@@ -43,6 +45,56 @@
 > 页面参考：`design/mini-program-ui/index.html`
 
 ## 零、当前交接快照与同步机制
+
+### 2026-12-14 四项修复：课程页 setData、注销账号、下拉刷新、隐私授权兜底（2026-12-16 已提交并推送到分支 `fix/course-setdata-logout-pull-refresh`，未建 PR）
+
+- 负责人请求（2026-12-14）：授权修改仓库做下面四项修复。分支、暂存、提交、推送和 PR 都由负责人自己处理，本轮只改工作区里的文件，改动保持未提交状态。
+- 2026-12-16 负责人：「小程序源码上传git」。已从当时的 `feat/mp-announcements-subpackages` 新建分支 `fix/course-setdata-logout-pull-refresh`，提交并推送；建 PR、合并、上传体验版、提交审核仍由负责人决定。
+- **① 课程页不再把两遍全量课程塞进 setData**（`miniprogram/pages/courses/index.js`，模板没有改）
+  - 原状：`loadCourses` 先 `setData({ allCourses, … })`，紧接着 `applyFilters` 又 `setData({ filteredCourses, courses, … })`，两次各带一遍全量；模板只渲染 `courses`。
+  - 改动：`allCourses`、`filteredCourses` 从页面数据里拿掉，改放在页面实例上（`this._allCourses`、`this._filteredCourses`，与本页原有的 `_filterViewportWidth` 同一种做法），逻辑层照常读。`courses` 只带 `course-card` 实际读取的 10 个字段：`id`、`name`、`term`、`assessment`、`tags`、`group`、`category_name`、`resource_count`、`review_count`、`view_count`（可选的 `view_count` 缺失时不写入，不把 `undefined` 交给 `setData`）。简介、正文、教师、评分等字段不再进入渲染层。「显示更多课程」仍是整包重设 `courses`，没有改成按路径追加。
+- **② 注销账号**（`miniprogram/pages/profile/index.js`、`miniprogram/services/public-api.js`）
+  - 原状：只要请求成功就提示「已注销」。负责人说明：服务端在「账号已停用、资料清理还在进行」时返回的是排队状态（`pending: true`、`deleted: false`，HTTP 202）。映射函数原本已经带出 `note`，丢掉的是 `pending`（与「两个都丢了」的描述略有出入）。**这个响应形态来自负责人的描述，本机没有核对网站仓库的契约或实现。**
+  - `utils/request.js` 把所有 2xx 且 `code === 0` 的响应都当作成功，202 不会被当成失败（已加回归测试）。
+  - 改动：`deleteMyAccount()` 的返回值补上 `pending`。「我的」页区分两种结果：真正删除完成仍提示「已注销」；排队时改为弹窗，标题「账号已停用，部分资料仍在清理中」，正文显示服务端的 `note`（其中有「请勿重复提交」），服务端没给 `note` 时显示「部分资料仍在清理中，请勿重复提交。」。
+  - 注销成功后（两种结果同样处理），在清除登录状态之前先取出用户编号，清掉两个按用户编号存的本机数据：评价/反馈草稿（`nkustudy_form_drafts_v1_user_<编号>`，键名取自 `utils/form-draft.js`）和指南助手对话历史（`nkustudy_guide_assistant_v2:user-<编号>`）。**不清**浏览记录、学习信息、搜索历史、地图收藏（它们本来就不按账号存）；其他账号的草稿与历史、游客草稿（`…_guest`）、开发模拟会话（`…:mock`）都不动；注销失败或取消确认时什么都不清。
+  - 指南助手的键名规则在分包里（`packages/guide-assistant/features/guide-assistant/storage.js`），主包不能 `require` 分包文件，所以「我的」页按同一规则自己拼键名。`test/profile-account.test.js` 里有测试同时加载两边的模块核对键名一致，哪一边改了规则都会报错。
+  - `services/auth.js` 里还有一个同样转调 `publicApi.deleteMyAccount()` 的 `deleteAccount`，全仓库没有任何地方引用它，没有动。
+- **③ 下拉刷新**（`pages/home`、`pages/courses`、`pages/reviews-tab`、`pages/feedback` 的 `index.json`）
+  - 原状：四个页面的 js 都写了 `onPullDownRefresh`，页面 json 没开 `enablePullDownRefresh`，所以永远不会触发。
+  - 改动：四个 json 加上 `"enablePullDownRefresh": true`，js 没有改。四个处理函数都是 `加载函数().finally(() => wx.stopPullDownRefresh())`，加载函数内部自己捕获异常，首页那句同步调用的 `getVisitStats()` 也不会同步抛错，所以加载成功或失败都会停止刷新。
+  - 新增一条全仓检查：js 里调用了 `stopPullDownRefresh` 的页面，json 必须开启下拉刷新（现有的 8 个页面都满足）。
+- **④ 隐私授权的兜底**（`miniprogram/pages/profile/index.js`，模板没有改）
+  - 选头像：`chooseavatar` 事件只带 `avatarUrl`，拿不到 `errCode`。原来拿不到图片路径就直接 `return`；现在提示「未选择头像。若无法选择，请先同意隐私保护指引后重试」，只有事件里明确写了取消（`errMsg` 含 `cancel`）才不提示，不按系统错误处理。
+  - 手机号：没有 `code` 时按 `errMsg` 分支——含 `privacy` 的提示「请先同意隐私保护指引后再验证手机号」，其余保留「未获取到授权，请重试」。
+  - 头像按钮没有另加失败事件：官方类型定义（`wechat-miniprogram/api-typings` 的 `lib.wx.event.d.ts`）里按钮的 `error` 事件只对 `open-type=launchApp` 有效，`open-type="chooseAvatar"` 只有 `bindchooseavatar` 一个回调，兜底提示就放在这个回调里。
+- 测试（新增 16 项，写法与现有测试一致）：
+  - `test/courses-multiselect.test.js` 新增 1 项：用记录每次写入键名的假 `setData`，断言 `allCourses`、`filteredCourses` 不再经过 `setData`、也不在页面数据里；`courses` 的每张卡片只有那 10 个字段；整个过程 `setData` 的总量小于一份全量课程（改动前仅前两项就是两份全量）。原有测试没有改动。
+  - `test/public-api-contract.test.js` 新增 1 项、`test/request-auth.test.js` 新增 1 项：映射带出 `pending` 与 `note`；HTTP 202 经真实请求层被当作成功，不清登录态。
+  - 新增 `test/profile-account.test.js`（8 项，已并入 `test:pages`）：注销完成、排队、排队但没有 `note`、失败、取消确认五种流程；本机清理的键、范围和先后顺序；手机号的隐私分支。
+  - 新增 `test/pull-down-refresh.test.js`（5 项，已并入 `test:pages`）：四个页面的 json 开关；加载期间不停止、加载结束（成功或失败）停止一次；全仓一致性检查。
+  - `test/profile-avatar.test.js`：原来「拿不到图片路径时静默返回、不出现任何提示」的那条用例，改为断言新的提示。这是本轮有意改变的行为。
+  - 另外做了一次变异检查（脚本放在仓库外：逐个临时把修复改回去、跑对应测试、再按字节恢复并校验）：9 处变异全部被新测试抓住。
+- 验证（PASS，均为本地）：改动前 `npm test` 476/476；改动后 `npm test` 492/492（contract 43、pages 172、search-guide 127、content 58、learning-compass 92），退出码 0。`check:miniprogram` 通过（主包 30 个页面，3 个分包共 5 个页面，5 个 Tab；主包源码 1226.4 → 1229.9 KiB / 2048 KiB）。
+- `git diff --check`：退出码 2，标记 18 行「trailing whitespace」，全部只是行尾的 `\r`。`pages/courses/index.json` 整份是 CRLF，`package.json` 和 `test/public-api-contract.test.js` 本来就是混合换行；被改动的行保留了原有的 CRLF，没有改成 LF。加上 `cr-at-eol` 再查（`git -c core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol diff --check`）退出码 0，只查其余 LF 文件时默认规则也是 0；逐字节核对没有真正的行尾空格。其余改动文件保持 LF，没有引入混合换行或 BOM。
+- 未运行（SKIP）：微信开发者工具、真机、体验版、生产环境。`python scripts/check-wxml.py` 没有跑，因为本轮没有改 WXML。
+- 本机没有核对的一件事：隐私相关失败时 `errMsg` 的实际文案。开放文档的正文是前端渲染的，静态方式取不到，只查到官方类型定义确认 `getPhoneNumber` 的回调带 `errMsg`，所以按「含 `privacy`」匹配，需要在开发者工具或真机确认。
+  - 服务端排队响应的形态已于 2026-12-14 对照网站服务端的 `server/account-deletion-service.mjs` 核对：排队时返回 `deleted: false`、`pending: true` 并带 `note`（含「请勿重复提交」），路由回 HTTP 202；删除完成是 `deleted: true`、HTTP 200。和小程序这里的读法一致。
+- 网站侧同日的相关改动（对小程序的影响已核对）：网站的 `/api/v1` 写请求开始核对浏览器来源，并要求带请求体的写请求用 `application/json`（头像上传除外）。小程序的请求层（`utils/request.js`）一直发 `application/json`、不带 `Origin` / `Sec-Fetch-Site`，不受影响。以后如果新增「不带 content-type 且带请求体」的 POST，会被网站回 415。
+- 文档影响：`docs/API.md` 补了一段——`POST /me/delete-account` 的两种结果（200 已删除 / 202 排队中）。路由和成功响应本身没有变化，只是客户端开始读取 `pending`。README 里的测试数字是 2026-12-06 的快照，没有动。
+- 需要负责人决定：
+  - `git diff --check` 对 CRLF 行的提示：保持现状，或统一这三个文件的换行，或加 `.gitattributes` / 本地 `core.whitespace=cr-at-eol`。
+  - 手机号失败里如果 `errMsg` 是「隐私指引里没有声明这个接口」这一类开发者配置问题（例如 `api scope is not declared in the privacy agreement`），现在同样提示「请先同意隐私保护指引」，用户照做也解决不了；要不要单独给「请联系维护者」一类的提示。
+  - 排队状态下同样清掉了本机草稿、指南助手历史和登录态（与「已注销」同样处理）。如果希望排队时保留，需要改。
+  - 首页下拉时会先进入加载态（原有的处理函数调用的是非静默的 `loadHome()`，内容会短暂隐藏），以前因为从不触发所以看不到；要不要改成静默刷新。
+  - 评价 Tab（`pages/reviews-tab`）也有同样的写法：`allGroups`、`filteredGroups` 放在页面数据里。不在本次范围，没有动。
+  - 随包版本仍是 2.4.7；PR、合并、上传由负责人处理（提交和推送已于 2026-12-16 完成）。
+- 还差：微信开发者工具和真机验收（步骤见下）；PR、合并、上传体验版、提交审核由负责人决定。提交和推送已在 2026-12-16 完成（分支 `fix/course-setdata-logout-pull-refresh`，以 `main` 为起点，另带一个只改协作记录的提交）。
+- 最省事的验收（微信开发者工具）：
+  - 课程页：「资料」Tab 进入，列表正常；改一个类别或标签、「显示更多课程」、点进任意课程都正常。在「调试器 → AppData」里看当前页面的数据：没有 `allCourses`、`filteredCourses`，`courses` 的每一项只有卡片用到的那几个字段。
+  - 下拉刷新：首页、资料、评价、问题反馈四页各下拉一次，出现刷新动画并在加载结束后收起。把调试器的网络设成离线再下拉，动画也要收起，并显示错误提示。
+  - 隐私兜底：需要一个没有同意过隐私保护指引的环境（清除小程序的授权数据，或换一台没授权的手机）。登录后点手机号的「去验证」，在隐私弹窗里选拒绝，预期提示「请先同意隐私保护指引后再验证手机号」；再点头像，在弹窗里选拒绝，预期提示「未选择头像。若无法选择，请先同意隐私保护指引后重试」；同意指引后两者都恢复正常。拒绝时顺便看 Console 里事件的 `errMsg`，确认文案里确实含 `privacy`。
+  - 注销：会真实注销一个账号，请用测试账号。先在「意见反馈」留一份不提交的草稿、在指南助手里问一句，再「我的 → 注销账号 → 确认注销」，预期提示「已注销」并回到未登录；之后该账号的草稿和对话历史不再出现，浏览记录、学习信息、搜索历史、地图收藏还在。排队的弹窗只有服务端真的返回排队状态时才会出现。
 
 ### 2026-12-11 下午：PR #62 已合并进 main（squash，合并提交 `8cdf9a0`）
 

@@ -69,6 +69,8 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 
 所有动态路径参数必须 URL 编码。通用业务页面通过 `miniprogram/services/public-api.js` 调用公开接口；学习指南针通过 feature-local 的 `miniprogram/features/learning-compass/api.js` 调用指南接口，两者都复用统一请求层与认证会话。
 
+`POST /me/delete-account` 有两种结果（2026-12-14 按网站服务端的实现核对）：真正删除完成是 HTTP 200、`data.deleted: true`；「账号已停用、资料清理还在排队」是 HTTP 202、`data.deleted: false`、`data.pending: true`，`data.note` 是给用户看的说明（含「请勿重复提交」）。两种都是 `code: 0`，客户端不能一律当作「已注销」：「我的」页按 `pending` 区分提示。
+
 ### 学习指南针 AI（2026-10-23 恢复开发接线）
 
 此前2026-09-26停用的客户端入口、页面注册及请求现已恢复。**本节描述本轮客户端与待集成服务模块约定，不证明当前生产后端已重新启用或已配置真实模型。** 现有网站后端须由沈弋皓核验并挂载后才能正式联调；不得用旧报告替代当前生产验证。

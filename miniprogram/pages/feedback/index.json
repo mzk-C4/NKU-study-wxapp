@@ -1,1 +1,1 @@
-{ "usingComponents": {}, "navigationBarTitleText": "问题反馈" }
+{ "usingComponents": {}, "navigationBarTitleText": "问题反馈", "enablePullDownRefresh": true }

@@ -4,8 +4,32 @@ const theme = require('../../utils/theme')
 const { publicApi, validateAvatarUrl } = require('../../services/public-api')
 const authSession = require('../../utils/auth-session')
 const learningProfile = require('../../utils/learning-profile')
+const formDrafts = require('../../utils/form-draft')
 
 const PACKAGED_MINIPROGRAM_VERSION = '2.4.7'
+
+// 指南助手的对话历史按账号存在本机，键名规则在分包里（packages/guide-assistant/features/guide-assistant/storage.js）。
+// 主包不能 require 分包文件，这里按同一规则拼出键名；test/profile-account.test.js 核对两边一致。
+const GUIDE_ASSISTANT_STORAGE_PREFIX = 'nkustudy_guide_assistant_v2:'
+
+// 注销后要清掉的本机数据：评价/反馈草稿、指南助手对话历史。
+// 浏览记录、学习信息、搜索历史、地图收藏不按账号存，不在这里清。
+function accountLocalDataKeys(userId) {
+  const id = Number(userId)
+  if (!Number.isSafeInteger(id) || id <= 0) return []
+  return [formDrafts.key(`user_${id}`), `${GUIDE_ASSISTANT_STORAGE_PREFIX}user-${id}`]
+}
+
+function clearAccountLocalData(userId) {
+  for (const storageKey of accountLocalDataKeys(userId)) {
+    try { wx.removeStorageSync(storageKey) } catch (_) { /* 本机清理失败不影响服务端已完成的注销。 */ }
+  }
+}
+
+// 隐私授权相关的失败，errMsg 里带 privacy（例如 getPhoneNumber:fail privacy permission is not authorized）。
+function isPrivacyFailure(detail) {
+  return /privacy/i.test(String((detail && detail.errMsg) || ''))
+}
 
 function readMiniProgramVersion() {
   try {
@@ -381,9 +405,16 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
       this.setData({ avatarDraftUrl: '', avatarPreviewUrl: '', avatarSaving: false, avatarErrorText: '' })
     },
     async chooseAvatar(event) {
-      const filePath = event?.detail?.avatarUrl
-      // Cancellation and the platform's rejected image have no usable selection.
-      if (typeof filePath !== 'string' || !filePath.trim()) return
+      const detail = (event && event.detail) || {}
+      const filePath = detail.avatarUrl
+      if (typeof filePath !== 'string' || !filePath.trim()) {
+        // chooseavatar 事件只带 avatarUrl，拿不到 errCode，分不清是取消还是没同意隐私保护指引：
+        // 事件里明确写了取消才不提示，其余情况给一句友好提示，不当作系统错误。
+        if (!/cancel/i.test(String(detail.errMsg || ''))) {
+          wx.showToast({ title: '未选择头像。若无法选择，请先同意隐私保护指引后重试', icon: 'none' })
+        }
+        return
+      }
       if (this.data.avatarSaving || this.data.profileSaving || this.data.loading || this.data.editingProfile) return
       const session = sessionStore.readSession()
       if (!session) {
@@ -504,9 +535,13 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
 
     openSubmit() { wx.navigateTo({ url: '/pages/participate-web/index' }) },
     async onGetPhoneNumber(event) {
-      const code = event.detail && event.detail.code
+      const detail = (event && event.detail) || {}
+      const code = detail.code
       if (!code) {
-        wx.showToast({ title: '未获取到授权，请重试', icon: 'none' })
+        wx.showToast({
+          title: isPrivacyFailure(detail) ? '请先同意隐私保护指引后再验证手机号' : '未获取到授权，请重试',
+          icon: 'none'
+        })
         return
       }
       try {
@@ -535,11 +570,22 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
           if (!res.confirm) return
           refreshId++
           that.discardAvatar()
+          // 草稿和指南助手历史按用户编号存在本机，编号要在清除登录状态之前取出。
+          const userId = sessionStore.readSession()?.user?.id
           try {
-            await api.deleteMyAccount()
+            const result = await api.deleteMyAccount()
+            clearAccountLocalData(userId)
             sessionStore.clearSession()
             that.resetLoggedOut(wx.getStorageSync('browse_history') || [])
-            wx.showToast({ title: '已注销', icon: 'success' })
+            if (result && result.pending) {
+              // 服务端已停用账号、资料清理还在排队：不能说「已注销」，把服务端的说明（含「请勿重复提交」）给用户看。
+              wx.showModal({
+                title: '账号已停用，部分资料仍在清理中',
+                content: result.note || '部分资料仍在清理中，请勿重复提交。',
+                showCancel: false,
+                confirmText: '我知道了'
+              })
+            } else wx.showToast({ title: '已注销', icon: 'success' })
           } catch (error) { wx.showToast({ title: error.message || '注销失败', icon: 'none' }) }
         }
       })
@@ -549,4 +595,4 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
 
 registerThemedPage(createProfilePage())
 
-module.exports = { createProfilePage, displayDate, presentFavorite, presentReview, getWechatLoginCode }
+module.exports = { createProfilePage, displayDate, presentFavorite, presentReview, getWechatLoginCode, accountLocalDataKeys, clearAccountLocalData, isPrivacyFailure }

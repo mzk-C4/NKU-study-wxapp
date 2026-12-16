@@ -122,6 +122,8 @@ test('authentication, favorites and personal reviews follow the protected server
   assert.equal(feedback.items[0].status, 'open')
   assert.equal(password.ok, true)
   assert.equal(deletion.deleted, true)
+  assert.equal(deletion.pending, false)
+  assert.equal(deletion.note, '账号绑定关系已删除，已发布内容保留。')
   assert.deepEqual(transport.calls.filter(call => call.options).map(call => ({ method: call.method, path: call.path, auth: call.options.auth, data: call.data })), [
     { method: 'GET', path: '/me', auth: 'required', data: undefined },
     { method: 'GET', path: '/me/favorites', auth: 'required', data: { page: 1, page_size: 100 } },
@@ -134,6 +136,20 @@ test('authentication, favorites and personal reviews follow the protected server
     { method: 'POST', path: '/me/delete-account', auth: 'required', data: undefined },
     { method: 'POST', path: '/auth/logout', auth: 'required', data: undefined }
   ])
+})
+
+test('account deletion keeps the queued state and the server note', async () => {
+  const queued = { deleted: false, pending: true, note: '账号已停用，部分资料仍在清理中，请勿重复提交。' }
+  const queuedApi = createPublicApi({ async post(path, data, options) {
+    assert.deepEqual([path, data, options], ['/me/delete-account', undefined, { auth: 'required' }])
+    return queued
+  } })
+  assert.deepEqual(await queuedApi.deleteMyAccount(), queued)
+  const doneApi = createPublicApi({ async post() { return { deleted: true, note: ' 账号绑定关系已删除，已发布内容保留。 ' } } })
+  assert.deepEqual(await doneApi.deleteMyAccount(), { deleted: true, pending: false, note: '账号绑定关系已删除，已发布内容保留。' })
+  // 没有 pending 字段的旧响应按「已完成」处理。
+  const legacyApi = createPublicApi({ async post() { return { deleted: true } } })
+  assert.deepEqual(await legacyApi.deleteMyAccount(), { deleted: true, pending: false, note: '' })
 })
 
 test('download URLs accept only the configured HTTPS resource origin', () => {

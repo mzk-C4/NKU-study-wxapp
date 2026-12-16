@@ -76,3 +76,16 @@ test('review API requires a bearer token, forces non-anonymous payload and clear
   await assert.rejects(publicApi.submitReview({ body: 'test' }), error => error.statusCode === 401)
   assert.equal(authSession.readSession(), null)
 })
+
+test('an account deletion queued by the server (HTTP 202) is a success that keeps pending and the note', async () => {
+  const { publicApi } = require('../miniprogram/services/public-api')
+  authSession.saveSession({ token, expires_in: 60, user: { id: 1 } })
+  // request() accepts every 2xx whose body code is 0, so 202 is not turned into a failure and the session is kept.
+  const queued = { deleted: false, pending: true, note: '账号已停用，部分资料仍在清理中，请勿重复提交。' }
+  response = { statusCode: 202, data: { code: 0, data: queued } }
+  assert.deepEqual(await publicApi.deleteMyAccount(), queued)
+  assert.equal(lastRequest.method, 'POST')
+  assert.ok(lastRequest.url.endsWith('/me/delete-account'))
+  assert.equal(lastRequest.header.authorization, `Bearer ${token}`)
+  assert.equal(authSession.readSession().user.id, 1)
+})

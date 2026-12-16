@@ -787,7 +787,8 @@ function createPublicApi(client = request, options = {}) {
     async deleteMyAccount() {
       if (isReference) return authenticatedFeatureUnavailable()
       const data = await client.post('/me/delete-account', undefined, { auth: 'required' })
-      return { deleted: data && data.deleted === true, note: toText(data && data.note) }
+      // pending: true 表示服务端已停用账号、资料清理仍在排队（HTTP 202），不是删除完成；note 是给用户看的说明。
+      return { deleted: data && data.deleted === true, pending: data && data.pending === true, note: toText(data && data.note) }
     },
     async logout() {
       if (isReference) return authenticatedFeatureUnavailable()
