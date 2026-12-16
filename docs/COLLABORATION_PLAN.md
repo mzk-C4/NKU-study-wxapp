@@ -44,13 +44,25 @@
 
 ## 零、当前交接快照与同步机制
 
-### 2026-12-16 飞书内测群换为用户交流群（工作区改动，未提交推送上传）
+### 2026-12-16 晚：Lottie 动效接入（源码纳入 main，微信未上传）
+
+- 负责人要求「从 GitHub 找一些小程序动效插件并接入小程序」。经选型确认接入 **lottie-miniprogram**（GitHub: jdf2e/lottie-miniprogram，MIT），应用场景确认四处：state-view 加载/空状态、操作成功反馈、卡片/列表入场、个人中心点缀。
+- 引擎按仓库既有 vendor 方式落盘 `miniprogram/lib/lottie/index.js`（npm 包 `lottie-miniprogram@1.0.12` 官方构建产物，209,506 字节）+ `LOTTIE_LICENSE`；不走 npm 构建，与 `lib/fuse.js` 同一模式。新增通用组件 `components/lottie-player`（canvas type="2d" 封装，size 单位 rpx，按 DPR 放大画布；Lottie 初始化失败时触发 `error` 事件由调用方降级）。
+- 内置 4 个本仓库手写轻量动画（`assets/lottie/{loading,success,empty,sparkle}.js`，均 <4KB、无表达式，以 CommonJS 导出；小程序运行时不能直接 `require('.json')`，且必须用字面量静态 `require` 让编译器收集依赖）：**state-view** 加载态用 Lottie 转圈替代原 CSS spinner（失败回退 spinner，骨架屏不动）、空状态加浮动盒子动效（失败回退纯文本）；**课程概览收藏成功**在打勾动画播放期间替换心形按钮，至少展示 900ms 后恢复心形（失败立即恢复，取消收藏仍走 toast）；**course-card** 列表入场沿用 `motion.wxss` 的 `nk-content-in` 240ms（含 prefers-reduced-motion 降级）；**个人中心**登录后昵称旁加小星星点缀（失败自动隐藏）。`lottie-player` 只在课程概览、我的两个页面局部注册，不放进全局组件。
+- 模拟器排查与复测（2026-12-16 22:20–23:10）：直接放在页面上的 `lottie-player` 可正常初始化；但二级嵌套在 `state-view` 内时 `createSelectorQuery` 始终匹配不到 canvas，已改为 `state-view` 自己直接持有 loading/empty canvas。收藏动效最初用绝对定位覆盖层，实际被定位到页面顶部，已改为正常文档流中的“打勾替换心形”布局；模拟器的 `complete` 会过早触发，因此增加至少 900ms 留屏。最终通过微信开发者工具 `2.02.2611301 RC` 模拟器与 `miniprogram-automator@0.13.0` 实测：加载转圈、空状态盒子、收藏成功打勾、个人中心星星均实际绘制，组件实例 `_ani` 创建成功，控制台无 Lottie error；收藏完成事件后自动恢复。收藏与个人中心用本地页面数据模拟展示，未调用收藏接口、未修改生产数据。
+- 体积影响：主包 1463.2 KiB / 2048 KiB（较 2026-12-16 白天基线 1239.3 KiB 约 +224 KiB，主要是引擎 205KB），仍在预算内。
+- PASS：`npm test` 全绿（exit 0，41/163/127/58/92 五组 fail 均为 0，共 481 项），`check:miniprogram` 通过（30 页面/3 分包 5 页面/5 Tab）；`test/lottie-player.test.js`（5 项）挂入 `test:pages`，并覆盖静态 require、禁止二级嵌套 canvas、收藏至少 900ms 留屏与禁止绝对定位覆盖层。
+- Git 同步：与用户交流群改动一并纳入小程序仓库 `main`。本轮重新运行 `npm test`，五组共 481 项通过，静态检查和主包源码预算通过。
+- 未完成：真机验收（包括真实登录后的收藏接口操作、iOS/Android 帧率与多实例边界）仍未做；新增动效未上传微信开发版。
+- 选型说明：animate.css WXSS 移植与「两个都接」方案经负责人确认未采用；卡片入场复用现有 `nk-content-in` 而非新增动画库。
+
+### 2026-12-16 飞书内测群换为用户交流群（源码纳入 main）
 
 - 负责人提供新群「NK study 用户交流群」的入群截图（南开大学飞书组织、二维码永久有效、仅限组织内部成员），要求替代原有内测群。
 - 客户端改动：页面 `pages/beta-group` 重命名为 `pages/user-group`（标题「NK study 用户交流群」），文案从「内测同学圈/内测群」改为「用户交流群」，入群须知保留飞书群与组织限制说明；二维码换为新截图 `assets/home/user-group.png`（224,315 字节，SHA-256 `761acc9c…c1ae72f`，按原字节使用不重绘），删除旧 `beta-group.jpg`；首页第六张轮播卡与 aria-label 同步更名。`app.json`、README 与 `home-carousel`/`home-community` 测试断言同步更新，字节固定断言改为新文件哈希。
 - 体积影响：主包当前 1239.3 KiB / 2048 KiB（分包后），比旧图约 +9KB，无压力。
 - PASS：`npm test` 全绿（92/… 分组全过），`check:miniprogram` 通过（30 页面/3 分包 5 页面/5 Tab）。
-- 未做：提交推送（本次一并提交）、体验版上传与真机验收；网站后台若已有公告引用旧内测群二维码图（对象存储 `content/mp-announcements/20261204-fd8583843205.jpg`），需要另行在后台更新公告或上传新图。
+- Git 同步：改动已提交并推送到小程序仓库 `main`。体验版上传与真机验收未做；网站后台若已有公告引用旧内测群二维码图（对象存储 `content/mp-announcements/20261204-fd8583843205.jpg`），需要另行在后台更新公告或上传新图。
 
 ### 2026-12-11 中午：开发版本 2.4.7 已提交审核（审核中）
 

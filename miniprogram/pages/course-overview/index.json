@@ -1,1 +1,1 @@
-{ "navigationBarTitleText": "课程概览", "enableShareAppMessage": true, "enableShareTimeline": true }
+{ "navigationBarTitleText": "课程概览", "enableShareAppMessage": true, "enableShareTimeline": true, "usingComponents": { "lottie-player": "../../components/lottie-player/index" } }
