@@ -702,6 +702,23 @@ function createPublicApi(client = request, options = {}) {
       const data = await client.post('/auth/web-login/confirm', { ticket: String(ticket || '') }, { auth: 'required' })
       return { confirmed: data && data.confirmed === true }
     },
+    // 替别的站点确认网页登录（2026-12-24）：测试站的二维码里带着站点代码。那个站点的令牌只在返回对象的方法之间传递，
+    // 不写进本机的登录态。不认识的站点代码返回 null（页面据此提示更新小程序）。
+    webLoginSite(siteCode) {
+      const site = isReference ? null : (config.WEB_LOGIN_SITES || {})[String(siteCode || '')]
+      if (!site) return null
+      const call = token => ({ baseUrl: site.baseUrl, token })
+      return Object.freeze({
+        name: site.name,
+        login: async code => toText((await client.post('/auth/wechat', { code: toText(code) }, call(''))).token),
+        me: async token => mapUser((await client.get('/me', undefined, call(token))).user),
+        verifyPhone: async (token, code) => client.post('/auth/phone-verify', { code: String(code || '') }, call(token)),
+        confirm: async (token, ticket) => {
+          const data = await client.post('/auth/web-login/confirm', { ticket: String(ticket || '') }, call(token))
+          return { confirmed: data && data.confirmed === true }
+        }
+      })
+    },
     async getAbout() {
       if (isReference) return { title: '关于', content: '' }
       const data = await client.get('/about')

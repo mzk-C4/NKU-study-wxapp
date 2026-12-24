@@ -17,6 +17,11 @@
   border-radius: 14rpx;
   display: flex; flex-direction: column; gap: 8rpx;
 }
+.site-tag {
+  display: inline-block; margin: 4rpx 0 14rpx; padding: 4rpx 18rpx; border-radius: 999rpx;
+  font-size: 22rpx; font-weight: 700; background: var(--nk-gold-soft, #FBF0D3); color: var(--nk-gold, #a16207);
+}
+.status { margin-top: 20rpx; }
 .ticket-label { font-size: 22rpx; color: var(--muted, #64748b); }
 .ticket { font-size: 30rpx; font-weight: 600; word-break: break-all; }
 

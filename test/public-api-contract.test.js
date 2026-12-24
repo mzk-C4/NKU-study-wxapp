@@ -213,3 +213,31 @@ test('authors read, edit and delete their own review through the protected contr
   assert.deepEqual(calls[0].data, { rating: 5, body: '正文', tags: ['讲解清晰'] })
   assert.equal(await api.getMyReview('missing'), null, '读不到内容时给 null，页面据此提示「不存在」')
 })
+
+test('confirming a web login for another site calls that site with an in-memory token and leaves the local session alone', async () => {
+  // 2026-12-24：测试站的网页登录二维码里带着站点代码，小程序替那个站点登录、验证手机号、确认。
+  const calls = []
+  const api = createPublicApi({
+    async get(path, data, options) { calls.push({ method: 'GET', path, data, ...options }); return { user: { id: 99, nickname: '测试', phone_verified: false } } },
+    async post(path, data, options) {
+      calls.push({ method: 'POST', path, data, ...options })
+      if (path === '/auth/wechat') return { token: 'stg-token', expires_in: 3600, user: { id: 99 } }
+      return path === '/auth/web-login/confirm' ? { confirmed: true } : { ok: true }
+    }
+  })
+  const site = api.webLoginSite('stg')
+  const base = 'https://new.nkustudy.top/api/v1'
+  assert.deepEqual([site.name, await site.login(' wx-code ')], ['NKUStudy 测试站', 'stg-token'])
+  const me = await site.me('stg-token')
+  assert.deepEqual([me.id, me.phone_verified], [99, false])
+  await site.verifyPhone('stg-token', 'phone-code')
+  assert.deepEqual(await site.confirm('stg-token', 'ticket-123456'), { confirmed: true })
+  assert.deepEqual(calls, [
+    { method: 'POST', path: '/auth/wechat', data: { code: 'wx-code' }, baseUrl: base, token: '' },
+    { method: 'GET', path: '/me', data: undefined, baseUrl: base, token: 'stg-token' },
+    { method: 'POST', path: '/auth/phone-verify', data: { code: 'phone-code' }, baseUrl: base, token: 'stg-token' },
+    { method: 'POST', path: '/auth/web-login/confirm', data: { ticket: 'ticket-123456' }, baseUrl: base, token: 'stg-token' }
+  ])
+  assert.deepEqual([api.webLoginSite('nope'), api.webLoginSite(''), api.webLoginSite(undefined)], [null, null, null], '不认识的站点代码给 null')
+  assert.equal(Object.isFrozen(site), true)
+})

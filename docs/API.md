@@ -173,6 +173,8 @@ Token 仅保存于微信本地存储，受保护请求使用 `Authorization: Bea
 
 2026-12-06 客户端补充：用户信息里的 `phone_verified`（布尔值）由 `services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 保留。「我的」页据此显示“已验证”，网页登录确认页（`POST /auth/web-login/confirm`）据此提示先验证手机号。客户端只保留这一个布尔值，不保存手机号；验证状态以 `GET /me` 的最新结果为准。
 
+2026-12-24 扫测试站的网页登录二维码（源码依据：网站仓库分支 `feat/rss-subscriptions` 的提交 `75fea8f`；**小程序侧的改动在工作区，未提交、未发布**）。主站的二维码 `scene` 只有登录码；测试站（`new.nkustudy.top`）的二维码是 `s=stg&t=<登录码>`。扫到后一种时，小程序用 `wx.login` 的 code 调**测试站**的 `POST /auth/wechat` 换令牌（只在页面内存里，不写进本机的登录态），`GET /me` 看那边的手机号验证状态，没验证的用 `open-type="getPhoneNumber"` 拿到的 code 调测试站的 `POST /auth/phone-verify`，最后调测试站的 `POST /auth/web-login/confirm`。这几个请求的地址取自 `config.WEB_LOGIN_SITES`，需要小程序后台的 request 合法域名里有 `https://new.nkustudy.top`。主站的流程没有变。
+
 `GET /me/favorites` 与 `GET /me/reviews` 使用 `page/page_size`，`page_size` 不超过 100。收藏正文为 `{ "course_id": "immutable-course-uuid" }`。当前小程序提交评价必须携带 Token，可在“我的评价”查看审核状态。公开作者展示方式仍由后端公开 DTO 决定，不得公开手机号、学号、OpenID 或 Token。
 
 2026-12-24 接入作者改、删自己的评价（源码依据：网站仓库分支 `feat/rss-subscriptions` 的提交 `3e7f831`、`07b618c`，`server/public-api-router.mjs` 和它的 `docs/API.md`「修改、删除自己的评价」一节；**这两个提交只在测试站，主站要等下一次发版**）。`GET /me/reviews/{reviewId}`、`PUT /reviews/{reviewId}`、`DELETE /reviews/{reviewId}` 都要 Token，只对作者本人有效：别人的和不存在的一样 `404 REVIEW_NOT_FOUND`。修改只带 `rating`（1–5 的整数）和 `body`，标签没给就不带（带上空的会把网页上填的标签清掉）；课程、老师不能改，带了回 `400 REVIEW_FIELD_READONLY`；没验证手机号回 `403 PHONE_VERIFY_REQUIRED`；被管理员隐藏（`409 REVIEW_HIDDEN`）或提交关闭（`409 SUBMISSION_CLOSED`）时不能改，两种情况都可以删。修改成功返回 `{ review, pending }`，`pending: true` 表示要等审核。删除成功返回 `{ deleted: true, id }`。主站还没有这三个接口时，调用会得到 `404 NOT_FOUND`（「接口不存在。」），页面原样提示；所以网站要先于小程序上线。
@@ -306,7 +308,7 @@ Fuse 权重为 `name 0.30 / short_name 0.20 / aliases 0.15 / tags 0.15 / teacher
 - `/courses/{id}/reviews`
 - 任何 `/admin-api/*`
 
-request 合法域名为 `https://nkustudy.top`，downloadFile 合法域名为 `https://resources.nkustudy.top`。
+request 合法域名为 `https://nkustudy.top`，downloadFile 合法域名为 `https://resources.nkustudy.top`。2026-12-24 起扫测试站的网页登录二维码还要 `https://new.nkustudy.top`（见「课程与评价」一节），公众平台要把它加进 request 合法域名。
 
 ### 2026-11-17 飞书手册富文本
 
