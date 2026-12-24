@@ -52,6 +52,18 @@
 
 ## 零、当前交接快照与同步机制
 
+### 2026-12-25（自动继续时）复核与模拟器实测
+
+- 复核（PASS）：分支 `feat/review-edit-delete-site-login` 本地与远端一致（`c6b99e6`）；随包版本 2.4.9；开发版本 2.4.9 凌晨已上传（见下一节）。**设体验版仍 BLOCKED**：`mp.weixin.qq.com` 在负责人的浏览器里仍是登录页。
+- **开发者工具自动化起不来的原因查明**：`--auto-port 9420` 的 9420 落在 Windows 保留的端口段里（`netsh interface ipv4 show excludedportrange protocol=tcp`：9369–9468 等，Hyper-V/WSL 预留），命令回「auto」成功但端口永远监听不上。改用 `--auto-port 9500`（段外）立刻可用；以后用 9500 或别的段外端口。
+- **这个版本的开发者工具（Stable v2.01.2510290）页面级调用不返回**：`page.data()`、`page.$$`、`page.$`、`mini.screenshot` 一直不回（`miniprogram-automator` 0.13.0 已是最新）。应用级的 `reLaunch` / `navigateTo` / `navigateBack` / `evaluate` / `systemInfo` 正常。检查脚本因此改用 `mini.evaluate` 在逻辑层读 `getCurrentPages()` 的 `data`，用 `createSelectorQuery` 数元素（标签选择器不被支持，只认 id 和 class）。
+- **模拟器实测（只读，10 PASS / 2 SKIP / 0 FAIL）**。脚本在网站仓库的 `work/staging/mp-sim-check.cjs`（不在 git 里；先在小程序仓库执行 `node scripts/wechat-devtools.js auto --project . --auto-port 9500`）：
+  - PASS：扫测试站的登录码——「网页登录确认」页认出站点代码 `stg`（站点名「NKUStudy 测试站」），画出 `.site-tag` 和两个 `.btn`；没有点「验证手机号」「确认登录」；测试站那边登录码仍是「等待确认」。不认识的站点代码（`s=nope`）留在页面上说明、不去登录。「我的评价」未登录时打开不报错、有「去微信登录」入口、不显示评价行。
+  - SKIP：① 替测试站登录（`POST /auth/wechat`）——模拟器的请求带 `Origin: https://servicewechat.com`，被服务器对 `/api/v1` 的来源检查拒绝（403 `CROSS_SITE_REQUEST_REJECTED`）；同一规则在主站上，所以模拟器里也登录不了主站。真机的请求不带来源头（主站近 6 天被这条规则拒绝的请求是 0 条）；留给真机验收。② 登录后的「我的评价」列表、修改和删除按钮、写评价页的修改模式——要先登录主站，无人值守时没有做。
+- 测完执行了 `close --project .` 再 `open --project .`：自动化端口（监听在所有网卡上）已关闭，项目窗口按原样重新打开。
+- 没有改任何源码；`npm test`、`release:check` 的结果仍是下一节记录的那次（520/520）。
+- 下一步不变：负责人登录公众平台后把 2.4.9 设为体验版 → 网站仓库执行 `python staging/nkstaging.py wechat-login --apply --env-version=trial` → 真机扫测试站二维码走一遍（12-24 一节的最省事验收）。
+
 ### 2026-12-25 提交、推送、上传 2.4.9（负责人授权）；设体验版还没做成
 
 - 负责人 2026-12-25：「授权小程序的提交、推送、上传（两件事的改动在同一个工作区），以及提交到哪个分支。授权，你看哪个合适即可」「小程序你可以进行测试，设为体验版，网页已登录」「GitHub 本机有代理可用」。
