@@ -6,7 +6,7 @@ const authSession = require('../../utils/auth-session')
 const learningProfile = require('../../utils/learning-profile')
 const formDrafts = require('../../utils/form-draft')
 
-const PACKAGED_MINIPROGRAM_VERSION = '2.4.8'
+const PACKAGED_MINIPROGRAM_VERSION = '2.4.9'
 
 // 指南助手的对话历史按账号存在本机，键名规则在分包里（packages/guide-assistant/features/guide-assistant/storage.js）。
 // 主包不能 require 分包文件，这里按同一规则拼出键名；test/profile-account.test.js 核对两边一致。

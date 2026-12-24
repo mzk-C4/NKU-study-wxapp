@@ -312,14 +312,14 @@ test('profile footer shows the packaged version and prefers the current release 
     getStorageSync: () => undefined,
     request() { assert.fail('version display must not make a network request') }
   }
-  assert.equal(page.data.miniProgramVersion, '2.4.8')
+  assert.equal(page.data.miniProgramVersion, '2.4.9')
   for (const [refresh, expected] of [
     [() => ({ miniProgram: { envVersion: 'release', version: '9.9.9' } }), '9.9.9'],
-    [() => ({ miniProgram: { envVersion: 'trial' } }), '2.4.8'],
-    [() => ({ miniProgram: { envVersion: 'develop' } }), '2.4.8'],
-    [() => ({ miniProgram: { envVersion: 'release', version: ' ' } }), '2.4.8'],
-    [() => { throw new Error('unsupported') }, '2.4.8'],
-    [undefined, '2.4.8']
+    [() => ({ miniProgram: { envVersion: 'trial' } }), '2.4.9'],
+    [() => ({ miniProgram: { envVersion: 'develop' } }), '2.4.9'],
+    [() => ({ miniProgram: { envVersion: 'release', version: ' ' } }), '2.4.9'],
+    [() => { throw new Error('unsupported') }, '2.4.9'],
+    [undefined, '2.4.9']
   ]) {
     global.wx.getAccountInfoSync = refresh
     page.onShow()
