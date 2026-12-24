@@ -2,6 +2,14 @@
 .micro { font-size: 22rpx; color: var(--nk-muted, #9CA3AF); margin-top: 6rpx; }
 .record-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; padding: 22rpx 26rpx; margin-bottom: 16rpx; }
 .record-main { flex: 1; min-width: 0; }
+/* 每行的修改、删除（2026-12-23）：小号胶囊按钮，删除用红色浅底；暗色由变量切换 */
+.record-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
+.record-hint { color: var(--nk-gold, #a16207); }
+.record-actions { display: flex; gap: 16rpx; margin-top: 14rpx; }
+.record-action { margin: 0; font-size: 24rpx; line-height: 2.2; padding: 0 28rpx; border-radius: 999rpx; background: var(--nk-soft, #EFE8F4); color: var(--nk-text, #211C24); }
+.record-action--danger { background: var(--nk-red-soft, #FDECEC); color: var(--nk-red, #dc2626); }
+.record-action[disabled] { opacity: 0.5; }
+.load-more { display: flex; margin: 8rpx auto 24rpx; }
 .record-body { font-size: 26rpx; color: var(--nk-muted, #4B4550); line-height: 1.6; margin-top: 10rpx; }
 .empty-record { text-align: center; color: var(--nk-muted, #9CA3AF); padding: 60rpx 0; }
 .status { flex-shrink: 0; font-size: 22rpx; font-weight: 700; padding: 4rpx 14rpx; border-radius: 999rpx; border: 1rpx solid var(--nk-line, #DED5E2); color: var(--nk-muted, #6F6972); }

@@ -176,3 +176,40 @@ test('anonymous browsing has zero calls to unsupported or management endpoints',
   const paths = transport.calls.map(call => call.path)
   assert.equal(paths.some(path => /admin|submissions|reports/.test(path)), false)
 })
+
+test('authors read, edit and delete their own review through the protected contract', async () => {
+  // 2026-12-23 负责人提出：用户要能修改、删除自己的评价。三条都要登录；只能动自己的（别人的和不存在的一样 404）。
+  const calls = []
+  const api = createPublicApi({
+    async get(path, data, options) {
+      calls.push({ method: 'GET', path, data, auth: options && options.auth })
+      if (path === '/me/reviews/review%2F1') return { id: 'review/1', course_title: '课', teacher_name: '师', rating: 4, body: '改过的正文', tags: [], status: 'pending', hidden: false }
+      if (path === '/me/reviews/missing') return {}
+      throw new Error(`unexpected GET ${path}`)
+    },
+    async put(path, data, options) {
+      calls.push({ method: 'PUT', path, data, auth: options && options.auth })
+      return { review: { id: 'review/1', rating: 4, body: '改过的正文', status: 'approved' }, pending: false }
+    },
+    async delete(path, data, options) {
+      calls.push({ method: 'DELETE', path, data, auth: options && options.auth })
+      return { deleted: true, id: 'review/1' }
+    }
+  })
+  const own = await api.getMyReview('review/1')
+  assert.deepEqual([own.id, own.rating, own.body, own.status, own.hidden], ['review/1', 4, '改过的正文', 'pending', false])
+  const saved = await api.updateMyReview('review/1', { rating: 4, body: ' 改过的正文 ' })
+  assert.deepEqual([saved.pending, saved.review.status, saved.review.rating], [false, 'approved', 4])
+  const removed = await api.deleteMyReview('review/1')
+  assert.deepEqual(removed, { deleted: true, id: 'review/1' })
+  assert.deepEqual(calls, [
+    { method: 'GET', path: '/me/reviews/review%2F1', data: undefined, auth: 'required' },
+    { method: 'PUT', path: '/reviews/review%2F1', data: { rating: 4, body: '改过的正文' }, auth: 'required' },
+    { method: 'DELETE', path: '/reviews/review%2F1', data: undefined, auth: 'required' }
+  ])
+  // 标签没给就不带：小程序的写评价页没有标签输入，带上空的会把网页上填的标签清掉。
+  calls.length = 0
+  await api.updateMyReview('review/1', { rating: 5, body: '正文', tags: ['讲解清晰'] })
+  assert.deepEqual(calls[0].data, { rating: 5, body: '正文', tags: ['讲解清晰'] })
+  assert.equal(await api.getMyReview('missing'), null, '读不到内容时给 null，页面据此提示「不存在」')
+})

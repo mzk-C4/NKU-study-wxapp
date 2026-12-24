@@ -66,6 +66,9 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 | POST | `/favorites` | 收藏课程 |
 | DELETE | `/favorites/{courseUid}` | 取消收藏课程 |
 | POST | `/reviews` | 强制登录后按课程 ID、目录课程 ID 或历史课程名投稿；用户已确认生产鉴权部署，真机待验收 |
+| GET | `/me/reviews/{reviewId}` | 读自己的一条评价（2026-12-24 接入）：修改前带进评分和内容；别人的和不存在的一样 404 |
+| PUT | `/reviews/{reviewId}` | 修改自己的评价（2026-12-24 接入）：只带评分和内容，要求登录且手机号已验证；改完是公开还是待审由站点规则定 |
+| DELETE | `/reviews/{reviewId}` | 删除自己的评价（2026-12-24 接入）：要求登录；真的删掉，原文不保留 |
 
 所有动态路径参数必须 URL 编码。通用业务页面通过 `miniprogram/services/public-api.js` 调用公开接口；学习指南针通过 feature-local 的 `miniprogram/features/learning-compass/api.js` 调用指南接口，两者都复用统一请求层与认证会话。
 
@@ -171,6 +174,8 @@ Token 仅保存于微信本地存储，受保护请求使用 `Authorization: Bea
 2026-12-06 客户端补充：用户信息里的 `phone_verified`（布尔值）由 `services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 保留。「我的」页据此显示“已验证”，网页登录确认页（`POST /auth/web-login/confirm`）据此提示先验证手机号。客户端只保留这一个布尔值，不保存手机号；验证状态以 `GET /me` 的最新结果为准。
 
 `GET /me/favorites` 与 `GET /me/reviews` 使用 `page/page_size`，`page_size` 不超过 100。收藏正文为 `{ "course_id": "immutable-course-uuid" }`。当前小程序提交评价必须携带 Token，可在“我的评价”查看审核状态。公开作者展示方式仍由后端公开 DTO 决定，不得公开手机号、学号、OpenID 或 Token。
+
+2026-12-24 接入作者改、删自己的评价（源码依据：网站仓库分支 `feat/rss-subscriptions` 的提交 `3e7f831`、`07b618c`，`server/public-api-router.mjs` 和它的 `docs/API.md`「修改、删除自己的评价」一节；**这两个提交只在测试站，主站要等下一次发版**）。`GET /me/reviews/{reviewId}`、`PUT /reviews/{reviewId}`、`DELETE /reviews/{reviewId}` 都要 Token，只对作者本人有效：别人的和不存在的一样 `404 REVIEW_NOT_FOUND`。修改只带 `rating`（1–5 的整数）和 `body`，标签没给就不带（带上空的会把网页上填的标签清掉）；课程、老师不能改，带了回 `400 REVIEW_FIELD_READONLY`；没验证手机号回 `403 PHONE_VERIFY_REQUIRED`；被管理员隐藏（`409 REVIEW_HIDDEN`）或提交关闭（`409 SUBMISSION_CLOSED`）时不能改，两种情况都可以删。修改成功返回 `{ review, pending }`，`pending: true` 表示要等审核。删除成功返回 `{ deleted: true, id }`。主站还没有这三个接口时，调用会得到 `404 NOT_FOUND`（「接口不存在。」），页面原样提示；所以网站要先于小程序上线。
 
 ### 用户头像上传与保存（2026-09-29 正式契约接线）
 

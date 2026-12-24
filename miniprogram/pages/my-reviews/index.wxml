@@ -1,14 +1,30 @@
 <page-meta page-style="{{themePageStyle}}" background-color="{{themeBackground}}" background-text-style="{{themeLoading}}"><navigation-bar front-color="{{themeFront}}" background-color="{{themeNavigation}}" /></page-meta>
 <view class="page my-reviews-page">
   <state-view loading="{{loading}}" error="{{error}}" bindretry="retry"></state-view>
-  <view class="card empty-record" wx:if="{{!loading && !error && !reviews.length}}">登录后提交的评价会显示在这里</view>
+  <view class="card empty-record" wx:if="{{!loggedIn && !loading}}">
+    <view class="section-title">登录后查看你的评价</view>
+    <view class="micro section">你提交过的评价和审核状态会显示在这里；登录后还能修改和删除自己的评价。</view>
+    <button class="button button--primary" hover-class="nk-pressed" hover-stay-time="70" bindtap="goLogin">去微信登录</button>
+  </view>
+  <view class="card empty-record" wx:if="{{loggedIn && !loading && !error && !reviews.length}}">
+    <view class="section-title">还没有评价</view>
+    <view class="micro section">提交过的评价会显示在这里，可以修改评分和内容，也可以删除。</view>
+  </view>
   <view class="card record-row" wx:for="{{reviews}}" wx:key="id">
     <view class="record-main">
-      <view class="history-name">{{item.course_title}} · {{item.teacher_name}}</view>
-      <view class="micro">{{item.rating}} 分{{item.created_date ? ' · ' + item.created_date : ''}}</view>
+      <view class="record-head">
+        <view class="history-name">{{item.course_title}} · {{item.teacher_name}}</view>
+        <view class="status {{item.status_class}}">{{item.status_label}}</view>
+      </view>
+      <view class="micro">{{item.rating}} 分{{item.created_date ? ' · 提交于 ' + item.created_date : ''}}{{item.updated_date ? ' · 修改于 ' + item.updated_date : ''}}</view>
       <view class="record-body">{{item.body}}</view>
+      <view class="micro record-hint" wx:if="{{item.hint}}">{{item.hint}}</view>
+      <view class="record-actions">
+        <button class="record-action" size="mini" disabled="{{!item.editable || busyId}}" data-id="{{item.id}}" bindtap="editReview">修改</button>
+        <button class="record-action record-action--danger" size="mini" loading="{{busyId === item.id}}" disabled="{{busyId}}" data-id="{{item.id}}" bindtap="deleteReview">删除</button>
+      </view>
     </view>
-    <view class="status {{item.status_class}}">{{item.status_label}}</view>
   </view>
+  <button class="button button--secondary load-more" wx:if="{{loggedIn && hasMore && !loading && !error}}" loading="{{loadingMore}}" disabled="{{loadingMore}}" hover-class="nk-pressed" hover-stay-time="70" bindtap="loadMore">加载更多</button>
   <button class="review-compose-fab" bindtap="writeReview" aria-label="写课程评价"><text class="compose-icon" aria-hidden="{{true}}">＋</text><text>写评价</text></button>
 </view>

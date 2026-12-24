@@ -72,3 +72,5 @@
 
 .button--primary { transition: transform 140ms ease-out, opacity 140ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .button--primary { transition: none; } }
+/* 修改模式下老师只读：用和输入框一样的留白显示文字 */
+.teacher-readonly { padding: 18rpx 0 4rpx; font-size: 30rpx; color: var(--nk-text, #211C24); }
