@@ -52,6 +52,18 @@
 
 ## 零、当前交接快照与同步机制
 
+### 2026-12-25（上午）体验版、测试站二维码、PR #63 合并；提交审核没做成
+
+- 体验版（PASS）：负责人告知「体验版已设置」。经浏览器代理在后台标签页里核对：开发版本 `2.4.9` 标着「体验版」，线上版本仍是 `2.4.7`，没有在审的版本。
+- 测试站（PASS）：网站仓库执行 `python staging/nkstaging.py wechat-login --apply --env-version=trial`，测试站的二维码改成打开体验版（`WXACODE_ENV_VERSION=trial`）；登录框实测 15 项通过。
+- **与 `main` 合并**：本分支是从 `fix/course-setdata-logout-pull-refresh` 拉的，而 `main` 在 12-16 被直接加了两个提交（Lottie 动效、内测群换为用户交流群，见下面 12-16 两节）；两边都改了 `README.md`、`docs/COLLABORATION_PLAN.md`、`miniprogram/pages/profile/index.js`、`package.json`。先 `git merge origin/main` 进本分支（`355e480`）：`README.md` 与 `pages/profile/index.js` 自动合并；两处冲突手工解决——`docs/COLLABORATION_PLAN.md` 两边插入的小节按时间从新到旧排在一起，`package.json` 的 `test:pages` 清单取并集（本分支的 `write-review-edit`、`my-reviews` 两个测试文件 + `main` 的 `lottie-player`），各行的换行保持原样。没有改源码。
+- 合并后的检查（PASS）：`npm test` 525/525（contract 46、pages 201、search-guide 128、content 58、learning-compass 92）；`npm run release:check` 通过——静态检查（主包 30 个页面、3 个分包共 5 个页面、5 个 Tab），主包源码 1479.5 KiB / 2048 KiB，总计 2179.6 KiB，对生产 `/api/v1/home` 的只读预检通过。
+- **PR #63**（`feat/review-edit-delete-site-login` → `main`）：CI「test」通过后 squash 合并，合并提交 `ca2f882`（2026-12-25 08:22）。`main` 与本分支顶端内容完全相同（`git diff --stat` 为空）。本地 `main` 已更新到 `ca2f882`；工作区仍在功能分支上，没有切换。PR 说明里写明了：这次合并带进去的还有 12-16 的四项修复（`78488a5`，此前只在修复分支上）。
+- **版本对应关系（要紧）**：开发版本 `2.4.9`（体验版）是合并 `main` **之前**打的包，内容是本分支的两项功能加四项修复，**不含** 12-16 的 Lottie 动效和用户交流群两处。合并后 `main` 比 2.4.9 多这两处。要发包含它们的新版本，需要真机验收后另传一版（2.4.10）。
+- **提交审核（BLOCKED，没有做成）**：在公众平台「版本管理」点 2.4.9 的「提交审核」后有三步提示框（审核规则须知、审核期间的安全测试提醒、地理位置接口说明——前几版都照例确认）。这次用页面脚本点击时出了岔子：页面里有很多藏着没显示的对话框，脚本只看元素尺寸，把它们当成可见的，点在了隐藏的对话框上；改成真实鼠标点击时，负责人的 Edge 已经关闭，浏览器代理连不上。**没有误提交**：页面「审核版本」一栏仍是「你暂无提交审核的版本或者版本已发布上线」。待办：负责人自己点一遍（版本管理 → 开发版本 2.4.9 → 提交审核，三个提示框逐个勾选、继续，再填版本描述），或重新打开 Edge（保持公众平台登录）后由维护方来点。
+- 没有验证的（SKIP）：真机上的体验版（扫测试站二维码 → 确认登录 → 验证手机号；登录后修改、删除一条评价）。
+- 下一步：① 提交审核；② 审核通过后在公众平台点「发布」；③ 真机验收；④ Lottie 动效和用户交流群要不要随下一版发（需要真机验收后另传一版）。
+
 ### 2026-12-25（自动继续时）复核与模拟器实测
 
 - 复核（PASS）：分支 `feat/review-edit-delete-site-login` 本地与远端一致（`c6b99e6`）；随包版本 2.4.9；开发版本 2.4.9 凌晨已上传（见下一节）。**设体验版仍 BLOCKED**：`mp.weixin.qq.com` 在负责人的浏览器里仍是登录页。
