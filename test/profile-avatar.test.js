@@ -68,12 +68,26 @@ test('unavailable backend allows labelled preview only; cancellation never persi
   assert.equal(auth.readSession().user.avatar_url, oldAvatar)
 })
 
-test('picker cancellation or rejected image keeps existing avatar and makes no requests', async t => {
+test('an unusable avatar choice keeps the existing avatar, makes no requests and only hints at the privacy guide', async t => {
   const f = setup(t)
-  for (const event of [undefined, {}, { detail: {} }, { detail: { avatarUrl: '' } }]) await f.page.chooseAvatar(event)
+  const privacyHint = { title: '未选择头像。若无法选择，请先同意隐私保护指引后重试', icon: 'none' }
+  // chooseavatar 事件只带 avatarUrl、拿不到 errCode：拿不到图片路径时给一句友好提示（常见原因是还没同意
+  // 隐私保护指引），不当作系统错误，也不动原来的头像。
+  for (const event of [undefined, {}, { detail: {} }, { detail: { avatarUrl: '' } }, { detail: { avatarUrl: '   ' } }]) await f.page.chooseAvatar(event)
   assert.equal(f.page.data.user.avatar_url, oldAvatar)
   assert.equal(f.page.data.avatarSaving, false)
-  assert.deepEqual([f.uploads, f.saves, f.toasts], [[], [], []])
+  assert.equal(f.page.data.avatarPreviewUrl, '')
+  assert.deepEqual([f.uploads, f.saves], [[], []])
+  assert.deepEqual(f.toasts, Array(5).fill(privacyHint))
+  // 事件里明确写了「取消」才不提示。
+  f.toasts.length = 0
+  await f.page.chooseAvatar({ detail: { avatarUrl: '', errMsg: 'chooseAvatar:fail cancel' } })
+  assert.deepEqual(f.toasts, [])
+  // 拿到图片路径后照常处理：上传并保存，提示也换成了成功提示。
+  await f.page.chooseAvatar(choice)
+  assert.deepEqual(f.uploads, [choice.detail.avatarUrl])
+  assert.equal(f.page.data.user.avatar_url, newAvatar)
+  assert.deepEqual(f.toasts, [{ title: '头像已保存', icon: 'success' }])
 })
 
 test('upload then profile save preserves nickname/token and survives reopening from server', async t => {

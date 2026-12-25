@@ -66,8 +66,13 @@ attribution=account 必须 Bearer；community 禁止 Authorization。游客后�
 | POST | `/favorites` | 收藏课程 |
 | DELETE | `/favorites/{courseUid}` | 取消收藏课程 |
 | POST | `/reviews` | 强制登录后按课程 ID、目录课程 ID 或历史课程名投稿；用户已确认生产鉴权部署，真机待验收 |
+| GET | `/me/reviews/{reviewId}` | 读自己的一条评价（2026-12-24 接入）：修改前带进评分和内容；别人的和不存在的一样 404 |
+| PUT | `/reviews/{reviewId}` | 修改自己的评价（2026-12-24 接入）：只带评分和内容，要求登录且手机号已验证；改完是公开还是待审由站点规则定 |
+| DELETE | `/reviews/{reviewId}` | 删除自己的评价（2026-12-24 接入）：要求登录；真的删掉，原文不保留 |
 
 所有动态路径参数必须 URL 编码。通用业务页面通过 `miniprogram/services/public-api.js` 调用公开接口；学习指南针通过 feature-local 的 `miniprogram/features/learning-compass/api.js` 调用指南接口，两者都复用统一请求层与认证会话。
+
+`POST /me/delete-account` 有两种结果（2026-12-14 按网站服务端的实现核对）：真正删除完成是 HTTP 200、`data.deleted: true`；「账号已停用、资料清理还在排队」是 HTTP 202、`data.deleted: false`、`data.pending: true`，`data.note` 是给用户看的说明（含「请勿重复提交」）。两种都是 `code: 0`，客户端不能一律当作「已注销」：「我的」页按 `pending` 区分提示。
 
 ### 学习指南针 AI（2026-10-23 恢复开发接线）
 
@@ -168,7 +173,11 @@ Token 仅保存于微信本地存储，受保护请求使用 `Authorization: Bea
 
 2026-12-06 客户端补充：用户信息里的 `phone_verified`（布尔值）由 `services/public-api.js` 的 `mapUser` 与 `utils/auth-session.js` 的 `normalizeUser` 保留。「我的」页据此显示“已验证”，网页登录确认页（`POST /auth/web-login/confirm`）据此提示先验证手机号。客户端只保留这一个布尔值，不保存手机号；验证状态以 `GET /me` 的最新结果为准。
 
+2026-12-24 扫测试站的网页登录二维码（源码依据：网站仓库分支 `feat/rss-subscriptions` 的提交 `75fea8f`；小程序侧的改动已提交——分支 `feat/review-edit-delete-site-login` 的 `2820fe8`，随包版本 2.4.9 已上传开发版本，**还没有发布**）。主站的二维码 `scene` 只有登录码；测试站（`new.nkustudy.top`）的二维码是 `s=stg&t=<登录码>`。扫到后一种时，小程序用 `wx.login` 的 code 调**测试站**的 `POST /auth/wechat` 换令牌（只在页面内存里，不写进本机的登录态），`GET /me` 看那边的手机号验证状态，没验证的用 `open-type="getPhoneNumber"` 拿到的 code 调测试站的 `POST /auth/phone-verify`，最后调测试站的 `POST /auth/web-login/confirm`。这几个请求的地址取自 `config.WEB_LOGIN_SITES`，需要小程序后台的 request 合法域名里有 `https://new.nkustudy.top`。主站的流程没有变。
+
 `GET /me/favorites` 与 `GET /me/reviews` 使用 `page/page_size`，`page_size` 不超过 100。收藏正文为 `{ "course_id": "immutable-course-uuid" }`。当前小程序提交评价必须携带 Token，可在“我的评价”查看审核状态。公开作者展示方式仍由后端公开 DTO 决定，不得公开手机号、学号、OpenID 或 Token。
+
+2026-12-24 接入作者改、删自己的评价（源码依据：网站仓库分支 `feat/rss-subscriptions` 的提交 `3e7f831`、`07b618c`，`server/public-api-router.mjs` 和它的 `docs/API.md`「修改、删除自己的评价」一节；这两个提交已于 2026-12-25 随第十六次发版 `cf5ce88` 上了主站）。`GET /me/reviews/{reviewId}`、`PUT /reviews/{reviewId}`、`DELETE /reviews/{reviewId}` 都要 Token，只对作者本人有效：别人的和不存在的一样 `404 REVIEW_NOT_FOUND`。修改只带 `rating`（1–5 的整数）和 `body`，标签没给就不带（带上空的会把网页上填的标签清掉）；课程、老师不能改，带了回 `400 REVIEW_FIELD_READONLY`；没验证手机号回 `403 PHONE_VERIFY_REQUIRED`；被管理员隐藏（`409 REVIEW_HIDDEN`）或提交关闭（`409 SUBMISSION_CLOSED`）时不能改，两种情况都可以删。修改成功返回 `{ review, pending }`，`pending: true` 表示要等审核。删除成功返回 `{ deleted: true, id }`。主站上线之前（2026-12-25 01:13 之前）调用会得到 `404 NOT_FOUND`（「接口不存在。」），页面原样提示。
 
 ### 用户头像上传与保存（2026-09-29 正式契约接线）
 
@@ -299,7 +308,7 @@ Fuse 权重为 `name 0.30 / short_name 0.20 / aliases 0.15 / tags 0.15 / teacher
 - `/courses/{id}/reviews`
 - 任何 `/admin-api/*`
 
-request 合法域名为 `https://nkustudy.top`，downloadFile 合法域名为 `https://resources.nkustudy.top`。
+request 合法域名为 `https://nkustudy.top`，downloadFile 合法域名为 `https://resources.nkustudy.top`。2026-12-24 起扫测试站的网页登录二维码还要 `https://new.nkustudy.top`（见「课程与评价」一节），公众平台要把它加进 request 合法域名。
 
 ### 2026-11-17 飞书手册富文本
 

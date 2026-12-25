@@ -34,6 +34,14 @@
 >
 > 主页协作者名单基准：2026-12-10（负责人的要求：「小程序主页底部有小程序开发者名单，改成在网页端可以外部改而不是硬编码」。名单原来写死在 `pages/home/index.js`，现改为读网站后台保存的名单（`GET /mp/collaborators`）。负责人 12-10 晚授权「网站侧发主站」「名单原样存入」「小程序侧提交推送」，三件都已完成：网站侧已发到主站（网站仓库第九次发版 `c3d5d95`），主站后台已存入与小程序现在显示的一致的名单（8 位）；小程序侧的改动已提交并推送分支 `feat/mp-announcements-subpackages`；12-11 凌晨按授权把随包版本升为 `2.4.7` 并上传了开发版本 `2.4.7`，**没有设为体验版、没有提交审核**，分支上的改动也还没有合回 `main`（PR 未建）。发布条件已满足（主站接口已上线、名单已保存）。本地 476 项测试通过，未在开发者工具、真机验证。详见下方 2026-12-10 一节。）
 >
+> 12-25 基准：负责人 2026-12-25 授权小程序的提交、推送、上传、设体验版。两件事已分成两个提交，放在新分支 `feat/review-edit-delete-site-login`（从 `fix/course-setdata-logout-pull-refresh` 的 `e1fba62` 拉出）并推送：`4c94173`（「我的评价」可以修改、删除）、`2820fe8`（测试站的微信扫码登录）、`38eb287`（随包版本号 2.4.9）。`npm run release:check` 通过（520/520，生产首页只读预检通过）；**开发版本 `2.4.9` 已用开发者工具命令行上传**。**没有建 PR、没有合并、没有提交审核；体验版还没有设**（公众平台登录过期，等负责人）。主站的「修改删除」已于 12-25 01:13 上线。下面两条 12-24 的基准里「工作区改动、未提交」的说法以这一条为准。详见下方 2026-12-25 一节。）
+>
+> 测试站微信扫码登录基准：2026-12-24（负责人要求测试站也能微信登录。小程序这边：扫测试站的二维码（`scene` 是 `s=stg&t=<登录码>`）时，「网页登录确认」页替测试站登录、在那边验证手机号、在那边确认；主站的流程不变。网站那边已提交 `75fea8f` 并在测试站配好（能出二维码）。**小程序的改动在工作区：没有提交、推送、上传、发布**；发布前还要负责人在小程序后台把 `https://new.nkustudy.top` 加进 request 合法域名。没有在微信开发者工具、真机验证。详见下方 2026-12-24「测试站的微信扫码登录」一节。）
+>
+> 评价修改/删除基准：2026-12-24（「我的评价」页可以修改、删除自己的评价：没登录时显示登录入口、每页 20 条可「加载更多」、每行有「修改」「删除」；写评价页加「修改模式」，带入原来的评分和内容，课程和老师只读。接口是网站仓库分支 `feat/rss-subscriptions` 的提交 `3e7f831`、`07b618c`（`GET /me/reviews/{reviewId}`、`PUT` 与 `DELETE /reviews/{reviewId}`），**只在测试站，主站要等下一次发版**。**小程序仓库的改动还在工作区：没有暂存、提交、推送、上传**，这几步要负责人明确授权。本地 `npm test` 513/513（contract 44、pages 192、search-guide 127、content 58、learning-compass 92），静态检查通过；**没有在微信开发者工具、真机、体验版验证**，也没有和测试站的接口真实联调。详见下方 2026-12-24 一节。）
+>
+> 四项修复基准：2026-12-14（课程页不再把两遍全量课程放进 `setData`；注销账号区分「已注销」与「账号已停用、部分资料仍在清理中」，并在清登录态之前清掉本机的评价/反馈草稿和指南助手对话历史；首页、资料、评价、问题反馈四页开启下拉刷新；选头像与手机号补上隐私授权的兜底提示。**2026-12-16 负责人授权上传 git（「小程序源码上传git」）：已提交并推送到分支 `fix/course-setdata-logout-pull-refresh`**；**2026-12-19 负责人对「建 PR、上传体验版、提审」回复「上传」：随包版本升为 `2.4.8`，开发版本已用开发者工具命令行上传**；没有设为体验版、没有提交审核、没有建 PR，这几步仍由负责人决定。本地 `npm test` 492/492（2026-12-14、2026-12-16 各复跑一次，结果相同）；**没有在微信开发者工具、真机、体验版验证**；隐私失败时 `errMsg` 的实际文案本机没有核对（服务端排队响应的形态已对照网站服务端核对）。详见下方 2026-12-19、2026-12-14 两节。）
+>
 > 当前小程序公开契约摘要：[`docs/API.md`](./API.md)
 >
 > 搜索与指南生产 API 历史缺口交接：[`docs/SYK_API_HANDOFF.md`](./SYK_API_HANDOFF.md)（新版正式契约已回交，当前事实以生产 owner 最新 API 文档和本文件为准）
@@ -43,6 +51,74 @@
 > 页面参考：`design/mini-program-ui/index.html`
 
 ## 零、当前交接快照与同步机制
+
+### 2026-12-25（自动继续时）复核与模拟器实测
+
+- 复核（PASS）：分支 `feat/review-edit-delete-site-login` 本地与远端一致（`c6b99e6`）；随包版本 2.4.9；开发版本 2.4.9 凌晨已上传（见下一节）。**设体验版仍 BLOCKED**：`mp.weixin.qq.com` 在负责人的浏览器里仍是登录页。
+- **开发者工具自动化起不来的原因查明**：`--auto-port 9420` 的 9420 落在 Windows 保留的端口段里（`netsh interface ipv4 show excludedportrange protocol=tcp`：9369–9468 等，Hyper-V/WSL 预留），命令回「auto」成功但端口永远监听不上。改用 `--auto-port 9500`（段外）立刻可用；以后用 9500 或别的段外端口。
+- **这个版本的开发者工具（Stable v2.01.2510290）页面级调用不返回**：`page.data()`、`page.$$`、`page.$`、`mini.screenshot` 一直不回（`miniprogram-automator` 0.13.0 已是最新）。应用级的 `reLaunch` / `navigateTo` / `navigateBack` / `evaluate` / `systemInfo` 正常。检查脚本因此改用 `mini.evaluate` 在逻辑层读 `getCurrentPages()` 的 `data`，用 `createSelectorQuery` 数元素（标签选择器不被支持，只认 id 和 class）。
+- **模拟器实测（只读，10 PASS / 2 SKIP / 0 FAIL）**。脚本在网站仓库的 `work/staging/mp-sim-check.cjs`（不在 git 里；先在小程序仓库执行 `node scripts/wechat-devtools.js auto --project . --auto-port 9500`）：
+  - PASS：扫测试站的登录码——「网页登录确认」页认出站点代码 `stg`（站点名「NKUStudy 测试站」），画出 `.site-tag` 和两个 `.btn`；没有点「验证手机号」「确认登录」；测试站那边登录码仍是「等待确认」。不认识的站点代码（`s=nope`）留在页面上说明、不去登录。「我的评价」未登录时打开不报错、有「去微信登录」入口、不显示评价行。
+  - SKIP：① 替测试站登录（`POST /auth/wechat`）——模拟器的请求带 `Origin: https://servicewechat.com`，被服务器对 `/api/v1` 的来源检查拒绝（403 `CROSS_SITE_REQUEST_REJECTED`）；同一规则在主站上，所以模拟器里也登录不了主站。真机的请求不带来源头（主站近 6 天被这条规则拒绝的请求是 0 条）；留给真机验收。② 登录后的「我的评价」列表、修改和删除按钮、写评价页的修改模式——要先登录主站，无人值守时没有做。
+- 测完执行了 `close --project .` 再 `open --project .`：自动化端口（监听在所有网卡上）已关闭，项目窗口按原样重新打开。
+- 没有改任何源码；`npm test`、`release:check` 的结果仍是下一节记录的那次（520/520）。
+- 下一步不变：负责人登录公众平台后把 2.4.9 设为体验版 → 网站仓库执行 `python staging/nkstaging.py wechat-login --apply --env-version=trial` → 真机扫测试站二维码走一遍（12-24 一节的最省事验收）。
+
+### 2026-12-25 提交、推送、上传 2.4.9（负责人授权）；设体验版还没做成
+
+- 负责人 2026-12-25：「授权小程序的提交、推送、上传（两件事的改动在同一个工作区），以及提交到哪个分支。授权，你看哪个合适即可」「小程序你可以进行测试，设为体验版，网页已登录」「GitHub 本机有代理可用」。
+- 分支：从 `fix/course-setdata-logout-pull-refresh`（`e1fba62`，2.4.8 就是从它上传的）拉出新分支 `feat/review-edit-delete-site-login`——不往名字是旧修复的那个分支上叠新功能。
+- 提交：两件事拆成两个提交（只动 Git 的暂存区、不动工作区的文件；四个两件事都改到的文件按段切开）。`4c94173` feat(reviews)，13 个文件；`2820fe8` feat(web-login)，13 个文件；`38eb287` 版本号 2.4.8 → 2.4.9（`miniprogram/pages/profile/index.js` 一处、`test/page-state.test.js` 六处断言；只换数字，行尾没变）。第一个提交单独导出来跑 `npm test` 是 513/513，和当初只做完评价那一件事时一样；完整的树 520/520。
+- 测试（PASS）：`npm run release:check` 通过——520/520（contract 46、pages 196、search-guide 128、content 58、learning-compass 92）、`check:miniprogram`（主包源码 1251.7 KiB / 2048 KiB，总计 1951.7 KiB）、对生产 `/api/v1/home` 的只读预检。
+- 上传（PASS）：开发者工具命令行（`WECHAT_DEVTOOLS_HOME` 指向 `D:/Program Files/微信web开发者工具`），开发版本 `2.4.9`：总计 1,785,012 字节，主包 1,179,225、campus-map 390,201、guide-assistant 121,004、pages/guide-detail 94,582（开发者工具口径）。GitHub 推送走本机代理（`git -c http.proxy=http://127.0.0.1:7890 push …`）。
+- **设体验版（BLOCKED）**：只能在公众平台的网页上点；经浏览器代理在后台标签页里打开 `mp.weixin.qq.com` 是登录页（登录已过期），标签页已关。等负责人登录后：版本管理 → 开发版本 `2.4.9` → 「选为体验版」（负责人自己点，或告诉维护方来点）。在那之前测试站的二维码先保持打开正式版。
+- **开发者工具里的自动化（BLOCKED，原因没查明）**：`cli auto --project . --auto-port 9420`（加不加 `--trust-project`、先关项目窗口再开，都试过）回「auto」成功，但 9420 端口始终没有监听，`miniprogram-automator` 连不上。所以模拟器里的只读检查没做成；项目窗口已按原样重新打开。
+- 未验证（SKIP）：开发者工具里逐页的人工验收、真机、体验版；测试站扫码的完整流程（等体验版设好）。
+- Git 与发布：三个提交已推送到 `feat/review-edit-delete-site-login`。**没有建 PR、没有合并、没有提交审核。** 旧分支 `fix/course-setdata-logout-pull-refresh` 没有动。
+- 文档影响：本文件（基准行和这一节）；`docs/API.md` 里两处「未提交」改成了现状。
+- 下一步：① 负责人把 `2.4.9` 设为体验版；② 网站仓库的 work 目录执行 `python staging/nkstaging.py wechat-login --apply --env-version=trial`，让测试站的二维码打开体验版；③ 真机扫测试站的二维码走一遍（上面 12-24 一节的最省事验收）。
+
+### 2026-12-24 测试站的微信扫码登录（工作区改动，未提交、未推送、未上传、未发布）
+
+- 负责人请求（2026-12-24）：测试站的网页账号没法做微信手机号授权，要求在测试站加上微信登录的接口和二维码，以后会邀请其他人来测试站测试。
+- 现状（核对过代码）：扫码登录两边都是齐的、主站在用。测试站用不了是因为：测试站没有小程序凭据、扫码登录被关着；二维码里只有登录码，而小程序不管体验版还是正式版都只连主站，确认到不了测试站；小程序后台的合法域名里也没有测试站。
+- 做法：网站的二维码在测试站带上站点代码（`s=stg&t=<登录码>`）；小程序这边认得它。网站那边的记录在网站仓库（提交 `75fea8f`，`docs/STAGING.md`「账号」一节）。
+- 改动：
+  - `miniprogram/config.js`：`WEB_LOGIN_SITES`（现在只有 `stg` → `https://new.nkustudy.top/api/v1`）和 `parseWebLoginScene()`。`apiBaseUrl` 和各环境的规则没有变——小程序自己仍然只连主站。
+  - `miniprogram/utils/request.js`：请求可以带 `baseUrl` 和 `token`（替别的站点发请求时用）。这种请求不读、不清本机的登录态。
+  - `miniprogram/services/public-api.js`：`webLoginSite(siteCode)` 返回针对那个站点的 `login / me / verifyPhone / confirm`；不认识的站点代码给 `null`。
+  - `miniprogram/pages/login-confirm/index.{js,wxml,wxss}`：扫到带站点的二维码时，页面写明登录的是哪个站点；用微信登录换那个站点的令牌（只在页面内存里）；那边没验证手机号时出「验证手机号」按钮（`open-type="getPhoneNumber"`，code 交给那个站点），验证后「确认登录」才可以点；确认发给那个站点。本版本不认识的站点代码、读不出登录码的二维码各有提示。主站的二维码（`scene` 只有登录码）走原来的流程，逻辑没有变。
+- 测试（PASS）：`npm test` 520/520（contract 46、pages 196、search-guide 128、content 58、learning-compass 92；连同「我的评价」的改动）；`check:miniprogram` 通过（主包源码 1251.7 KiB / 2048 KiB）。这一部分新增：确认页 4 项、scene 解析 1 项、请求 1 项、接口契约 1 项。
+- 未验证（SKIP）：微信开发者工具、真机、体验版。特别是：微信是否把 `scene` 原样交给页面只能真机确认（代码里留了保险——万一 `&` 被当成参数分隔符、登录码落在 `t` 上，也认得）；`open-type="getPhoneNumber"` 在这个页面上的实际表现；测试站的域名不在合法域名里时，体验版和正式版会直接调不通。
+- 需要负责人做（发布前）：① 微信公众平台 → 开发管理 → 开发设置 → 服务器域名，把 `https://new.nkustudy.top` 加进 **request 合法域名**；② 授权提交、推送、上传；③ 测试站的二维码默认打开正式版的小程序，所以要等这版小程序发布后才能用；想先在体验版试，在网站仓库的 work 目录执行 `python staging/nkstaging.py wechat-login --apply --env-version=trial`（扫码的人要是体验成员）。
+- Git 与发布：和「我的评价」的改动在同一个工作区（分支 `fix/course-setdata-logout-pull-refresh`），**没有暂存、提交、推送、建 PR、合并、上传**。随包版本号仍是 `2.4.8`（上传时再升）。
+- 文档影响：`README.md`（功能表一行、合法域名表一行）、`docs/API.md`（一段说明和合法域名）、本文件（基准行和这一节）。
+- 最省事的验收（真机，体验版或正式版）：网页打开 `https://new.nkustudy.top/` → 登录 → 「微信扫码」→ 微信扫 → 小程序打开「网页登录确认」，顶部写着「NKUStudy 测试站」→ 第一次会出现「验证手机号」→ 授权后点「确认登录NKUStudy 测试站」→ 显示「已确认」→ 回到网页自动登录，进入「我的」；已验证过的再扫一次可以直接确认。登录进去的是微信身份，和之前在测试站用昵称密码注册的账号不是同一个。
+
+### 2026-12-24 「我的评价」可以修改、删除（工作区改动，未提交、未推送、未上传）
+
+- 负责人请求（2026-12-23）：「加一个功能是用户可以看自己的历史评价（网页已有，小程序没有），并可以修改/删除自己的评价」。核对下来小程序原本就有「我的评价」页（从「我的」页顶部第三个统计按钮进入，`pages/my-reviews`，已在 `app.json` 注册），只是只能看：没登录时和「还没有评价」长得一样、一次取 100 条不分页、不能改也不能删。
+- 改动：
+  - `miniprogram/services/public-api.js`：新增 `getMyReview(reviewId)`、`updateMyReview(reviewId, { rating, body, tags? })`、`deleteMyReview(reviewId)`，都要登录（`auth: 'required'`）。
+  - `miniprogram/pages/my-reviews/index.{js,wxml,wxss}`：没登录时显示登录入口、不发请求；每页 20 条、「加载更多」，接页时去重；每行显示评分、提交与修改日期、状态和「修改」「删除」；被管理员隐藏的「修改」置灰并写明可以删；删除先弹确认框（写明课程、无法恢复），删掉后这一行和计数跟着变，后面还有没读出来的页时重读一遍；登录失效回到登录入口；过期的响应不落地、换了账号会重读；连点两下「删除」只发一个请求。顺手修掉一个旧问题：没登录时下拉刷新会因为没有可等待的结果而报错。
+  - `miniprogram/pages/write-review/index.{js,wxml,wxss}`：新增「修改模式」（页面参数 `review_id`）：标题栏写「修改评价」，按编号读出自己那一条，带入评分和内容；课程、老师只读，不出「更换」和草稿栏，也不用本机草稿；保存只发评分和内容，成功后提示「已保存」或「已保存，等待审核」再返回上一页；登录失效回到登录块；评价已经不在或被隐藏时在页面上说明原因。
+  - 测试：新增 `test/my-reviews.test.js`（12 项）、`test/write-review-edit.test.js`（8 项），已登记进 `package.json` 的 `test:pages`（不登记的话默认门禁不会跑）；`test/public-api-contract.test.js` 加 1 项。页面源码里不用「服务器」这个词（仓库已有的用词规则，测试会查）。
+- 测试（PASS）：`npm test` 全部通过——513/513（contract 44、pages 192、search-guide 127、content 58、learning-compass 92）；`check:miniprogram` 通过（主包 30 个页面、3 个分包共 5 个页面、5 个 Tab；主包源码 1244.3 KiB / 2048 KiB，总计 1944.3 KiB）。没有跑 `release:check`（它会访问生产的 `/api/v1/home`；上传前再跑）。
+- 未验证（SKIP）：微信开发者工具、真机、体验版；和测试站接口的真实联调（网站一侧已在测试站 `staging-20261224-07b618c`，接口由网站仓库里真实起服务器的集成用例验证过）。
+- 换行：这个仓库各文件的换行不统一（`core.autocrlf=false`；索引里多数是 LF，少数 CRLF 或混合）。一开始我把改过的文件都写成了 CRLF，`services/public-api.js` 因此整份都算改动；后来按行恢复成各自原来的样子，现在只剩真实改动（9 个文件，295 行新增、23 行删除），新建的两个测试文件用 LF。
+- Git 与发布：改动留在分支 `fix/course-setdata-logout-pull-refresh` 的工作区，**没有暂存、提交、推送、建 PR、合并、上传**。随包版本号仍是 `2.4.8`（上传时再升）。需要负责人决定：提交到哪个分支（留在这个分支还是另开一个）、是否推送、是否上传开发版本、设体验版、提交审核。
+- 发布顺序：网站的三个接口要先上主站，小程序的新版本再发布；顺序反了，小程序里修改、删除会提示「接口不存在。」。
+- 文档影响：`docs/API.md` 补了三条路由和一段说明；本文件补了基准行和这一节。
+- 最省事的验收（微信开发者工具，接口地址指向测试站；需要一个在测试站验证过手机号的账号）：① 不登录进「我的评价」→ 看到登录入口，下拉刷新不报错；② 登录后 → 每条评价显示评分、状态、日期和「修改」「删除」；超过 20 条时底部有「加载更多」；③ 点「修改」→ 标题是「修改评价」，评分和内容是原来的，老师不能改 → 改完点「保存修改」→ 提示后返回，列表里是新的内容和「修改于」日期；④ 点「取消」→ 回到列表，没有变化；⑤ 点「删除」→ 确认框里写着课程名和「删除后无法恢复」→ 确定 → 这一行消失、计数减一；点取消则不变。
+
+### 2026-12-19 开发版本 2.4.8 已上传（没有设为体验版，没有提交审核，没有建 PR）
+
+- 负责人 2026-12-19 对「分支建不建 PR、上传体验版、提审」回复「上传」。按这个理解只上传开发版本；设为体验版、提交审核、建 PR 和合并都没有做。
+- 随包版本号 2.4.7 → 2.4.8（`miniprogram/pages/profile/index.js` 一处，`test/page-state.test.js` 六处断言；只换版本号，行尾没变）。
+- `npm run release:check` 通过：全量测试、静态检查（主包 30 个页面、3 个分包共 5 个页面、5 个 Tab；主包源码 1229.9 KiB / 2048 KiB，总计 1929.9 KiB）、对生产 `/api/v1/home` 的只读预检。
+- 上传：开发者工具命令行（这台电脑的开发者工具装在 `D:/Program Files/微信web开发者工具`，仓库的封装脚本不认这个路径，要用 `WECHAT_DEVTOOLS_HOME` 指定）。第一次上传回「需要重新登录」（登录态过期），负责人扫码重新登录后成功。开发版本 `2.4.8`：总计 1,767,074 字节，主包 1,161,287、campus-map 390,201、guide-assistant 121,004、pages/guide-detail 94,582（开发者工具口径）。
+- 没有验证的（SKIP）：微信开发者工具里的验收步骤（见下方 2026-12-14 一节的「最省事的验收」）、真机、体验版。上传成功只说明微信接收了这个包，不等于这四项修复在微信里跑过。
+- 提交：版本号和这份记录提交在分支 `fix/course-setdata-logout-pull-refresh` 并推送（以 12-16 的 `78488a5` 为起点）。没有建 PR。
 
 ### 2026-12-16 晚：Lottie 动效接入（源码纳入 main，微信未上传）
 
@@ -63,6 +139,66 @@
 - 体积影响：主包当前 1239.3 KiB / 2048 KiB（分包后），比旧图约 +9KB，无压力。
 - PASS：`npm test` 全绿（92/… 分组全过），`check:miniprogram` 通过（30 页面/3 分包 5 页面/5 Tab）。
 - Git 同步：改动已提交并推送到小程序仓库 `main`。体验版上传与真机验收未做；网站后台若已有公告引用旧内测群二维码图（对象存储 `content/mp-announcements/20261204-fd8583843205.jpg`），需要另行在后台更新公告或上传新图。
+
+### 2026-12-14 四项修复：课程页 setData、注销账号、下拉刷新、隐私授权兜底（2026-12-16 已提交并推送到分支 `fix/course-setdata-logout-pull-refresh`，未建 PR）
+
+- 负责人请求（2026-12-14）：授权修改仓库做下面四项修复。分支、暂存、提交、推送和 PR 都由负责人自己处理，本轮只改工作区里的文件，改动保持未提交状态。
+- 2026-12-16 负责人：「小程序源码上传git」。已从当时的 `feat/mp-announcements-subpackages` 新建分支 `fix/course-setdata-logout-pull-refresh`，提交并推送；建 PR、合并、上传体验版、提交审核仍由负责人决定。
+- **① 课程页不再把两遍全量课程塞进 setData**（`miniprogram/pages/courses/index.js`，模板没有改）
+  - 原状：`loadCourses` 先 `setData({ allCourses, … })`，紧接着 `applyFilters` 又 `setData({ filteredCourses, courses, … })`，两次各带一遍全量；模板只渲染 `courses`。
+  - 改动：`allCourses`、`filteredCourses` 从页面数据里拿掉，改放在页面实例上（`this._allCourses`、`this._filteredCourses`，与本页原有的 `_filterViewportWidth` 同一种做法），逻辑层照常读。`courses` 只带 `course-card` 实际读取的 10 个字段：`id`、`name`、`term`、`assessment`、`tags`、`group`、`category_name`、`resource_count`、`review_count`、`view_count`（可选的 `view_count` 缺失时不写入，不把 `undefined` 交给 `setData`）。简介、正文、教师、评分等字段不再进入渲染层。「显示更多课程」仍是整包重设 `courses`，没有改成按路径追加。
+- **② 注销账号**（`miniprogram/pages/profile/index.js`、`miniprogram/services/public-api.js`）
+  - 原状：只要请求成功就提示「已注销」。负责人说明：服务端在「账号已停用、资料清理还在进行」时返回的是排队状态（`pending: true`、`deleted: false`，HTTP 202）。映射函数原本已经带出 `note`，丢掉的是 `pending`（与「两个都丢了」的描述略有出入）。**这个响应形态来自负责人的描述，本机没有核对网站仓库的契约或实现。**
+  - `utils/request.js` 把所有 2xx 且 `code === 0` 的响应都当作成功，202 不会被当成失败（已加回归测试）。
+  - 改动：`deleteMyAccount()` 的返回值补上 `pending`。「我的」页区分两种结果：真正删除完成仍提示「已注销」；排队时改为弹窗，标题「账号已停用，部分资料仍在清理中」，正文显示服务端的 `note`（其中有「请勿重复提交」），服务端没给 `note` 时显示「部分资料仍在清理中，请勿重复提交。」。
+  - 注销成功后（两种结果同样处理），在清除登录状态之前先取出用户编号，清掉两个按用户编号存的本机数据：评价/反馈草稿（`nkustudy_form_drafts_v1_user_<编号>`，键名取自 `utils/form-draft.js`）和指南助手对话历史（`nkustudy_guide_assistant_v2:user-<编号>`）。**不清**浏览记录、学习信息、搜索历史、地图收藏（它们本来就不按账号存）；其他账号的草稿与历史、游客草稿（`…_guest`）、开发模拟会话（`…:mock`）都不动；注销失败或取消确认时什么都不清。
+  - 指南助手的键名规则在分包里（`packages/guide-assistant/features/guide-assistant/storage.js`），主包不能 `require` 分包文件，所以「我的」页按同一规则自己拼键名。`test/profile-account.test.js` 里有测试同时加载两边的模块核对键名一致，哪一边改了规则都会报错。
+  - `services/auth.js` 里还有一个同样转调 `publicApi.deleteMyAccount()` 的 `deleteAccount`，全仓库没有任何地方引用它，没有动。
+- **③ 下拉刷新**（`pages/home`、`pages/courses`、`pages/reviews-tab`、`pages/feedback` 的 `index.json`）
+  - 原状：四个页面的 js 都写了 `onPullDownRefresh`，页面 json 没开 `enablePullDownRefresh`，所以永远不会触发。
+  - 改动：四个 json 加上 `"enablePullDownRefresh": true`，js 没有改。四个处理函数都是 `加载函数().finally(() => wx.stopPullDownRefresh())`，加载函数内部自己捕获异常，首页那句同步调用的 `getVisitStats()` 也不会同步抛错，所以加载成功或失败都会停止刷新。
+  - 新增一条全仓检查：js 里调用了 `stopPullDownRefresh` 的页面，json 必须开启下拉刷新（现有的 8 个页面都满足）。
+- **④ 隐私授权的兜底**（`miniprogram/pages/profile/index.js`，模板没有改）
+  - 选头像：`chooseavatar` 事件只带 `avatarUrl`，拿不到 `errCode`。原来拿不到图片路径就直接 `return`；现在提示「未选择头像。若无法选择，请先同意隐私保护指引后重试」，只有事件里明确写了取消（`errMsg` 含 `cancel`）才不提示，不按系统错误处理。
+  - 手机号：没有 `code` 时按 `errMsg` 分支——含 `privacy` 的提示「请先同意隐私保护指引后再验证手机号」，其余保留「未获取到授权，请重试」。
+  - 头像按钮没有另加失败事件：官方类型定义（`wechat-miniprogram/api-typings` 的 `lib.wx.event.d.ts`）里按钮的 `error` 事件只对 `open-type=launchApp` 有效，`open-type="chooseAvatar"` 只有 `bindchooseavatar` 一个回调，兜底提示就放在这个回调里。
+- 测试（新增 16 项，写法与现有测试一致）：
+  - `test/courses-multiselect.test.js` 新增 1 项：用记录每次写入键名的假 `setData`，断言 `allCourses`、`filteredCourses` 不再经过 `setData`、也不在页面数据里；`courses` 的每张卡片只有那 10 个字段；整个过程 `setData` 的总量小于一份全量课程（改动前仅前两项就是两份全量）。原有测试没有改动。
+  - `test/public-api-contract.test.js` 新增 1 项、`test/request-auth.test.js` 新增 1 项：映射带出 `pending` 与 `note`；HTTP 202 经真实请求层被当作成功，不清登录态。
+  - 新增 `test/profile-account.test.js`（8 项，已并入 `test:pages`）：注销完成、排队、排队但没有 `note`、失败、取消确认五种流程；本机清理的键、范围和先后顺序；手机号的隐私分支。
+  - 新增 `test/pull-down-refresh.test.js`（5 项，已并入 `test:pages`）：四个页面的 json 开关；加载期间不停止、加载结束（成功或失败）停止一次；全仓一致性检查。
+  - `test/profile-avatar.test.js`：原来「拿不到图片路径时静默返回、不出现任何提示」的那条用例，改为断言新的提示。这是本轮有意改变的行为。
+  - 另外做了一次变异检查（脚本放在仓库外：逐个临时把修复改回去、跑对应测试、再按字节恢复并校验）：9 处变异全部被新测试抓住。
+- 验证（PASS，均为本地）：改动前 `npm test` 476/476；改动后 `npm test` 492/492（contract 43、pages 172、search-guide 127、content 58、learning-compass 92），退出码 0。`check:miniprogram` 通过（主包 30 个页面，3 个分包共 5 个页面，5 个 Tab；主包源码 1226.4 → 1229.9 KiB / 2048 KiB）。
+- `git diff --check`：退出码 2，标记 18 行「trailing whitespace」，全部只是行尾的 `\r`。`pages/courses/index.json` 整份是 CRLF，`package.json` 和 `test/public-api-contract.test.js` 本来就是混合换行；被改动的行保留了原有的 CRLF，没有改成 LF。加上 `cr-at-eol` 再查（`git -c core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol diff --check`）退出码 0，只查其余 LF 文件时默认规则也是 0；逐字节核对没有真正的行尾空格。其余改动文件保持 LF，没有引入混合换行或 BOM。
+- 未运行（SKIP）：微信开发者工具、真机、体验版、生产环境。`python scripts/check-wxml.py` 没有跑，因为本轮没有改 WXML。
+- 本机没有核对的一件事：隐私相关失败时 `errMsg` 的实际文案。开放文档的正文是前端渲染的，静态方式取不到，只查到官方类型定义确认 `getPhoneNumber` 的回调带 `errMsg`，所以按「含 `privacy`」匹配，需要在开发者工具或真机确认。
+  - 服务端排队响应的形态已于 2026-12-14 对照网站服务端的 `server/account-deletion-service.mjs` 核对：排队时返回 `deleted: false`、`pending: true` 并带 `note`（含「请勿重复提交」），路由回 HTTP 202；删除完成是 `deleted: true`、HTTP 200。和小程序这里的读法一致。
+- 网站侧同日的相关改动（对小程序的影响已核对）：网站的 `/api/v1` 写请求开始核对浏览器来源，并要求带请求体的写请求用 `application/json`（头像上传除外）。小程序的请求层（`utils/request.js`）一直发 `application/json`、不带 `Origin` / `Sec-Fetch-Site`，不受影响。以后如果新增「不带 content-type 且带请求体」的 POST，会被网站回 415。
+- 文档影响：`docs/API.md` 补了一段——`POST /me/delete-account` 的两种结果（200 已删除 / 202 排队中）。路由和成功响应本身没有变化，只是客户端开始读取 `pending`。README 里的测试数字是 2026-12-06 的快照，没有动。
+- 需要负责人决定：
+  - `git diff --check` 对 CRLF 行的提示：保持现状，或统一这三个文件的换行，或加 `.gitattributes` / 本地 `core.whitespace=cr-at-eol`。
+  - 手机号失败里如果 `errMsg` 是「隐私指引里没有声明这个接口」这一类开发者配置问题（例如 `api scope is not declared in the privacy agreement`），现在同样提示「请先同意隐私保护指引」，用户照做也解决不了；要不要单独给「请联系维护者」一类的提示。
+  - 排队状态下同样清掉了本机草稿、指南助手历史和登录态（与「已注销」同样处理）。如果希望排队时保留，需要改。
+  - 首页下拉时会先进入加载态（原有的处理函数调用的是非静默的 `loadHome()`，内容会短暂隐藏），以前因为从不触发所以看不到；要不要改成静默刷新。
+  - 评价 Tab（`pages/reviews-tab`）也有同样的写法：`allGroups`、`filteredGroups` 放在页面数据里。不在本次范围，没有动。
+  - 随包版本原是 2.4.7，2026-12-19 上传开发版本时升为 2.4.8；PR、合并由负责人处理（提交和推送已于 2026-12-16 完成）。
+- 还差：微信开发者工具和真机验收（步骤见下）；PR、合并、设为体验版、提交审核由负责人决定（2026-12-19：已按负责人的决定上传开发版本 `2.4.8`，见上面一节）。提交和推送已在 2026-12-16 完成（分支 `fix/course-setdata-logout-pull-refresh`，以 `main` 为起点，另带一个只改协作记录的提交）。
+- 最省事的验收（微信开发者工具）：
+  - 课程页：「资料」Tab 进入，列表正常；改一个类别或标签、「显示更多课程」、点进任意课程都正常。在「调试器 → AppData」里看当前页面的数据：没有 `allCourses`、`filteredCourses`，`courses` 的每一项只有卡片用到的那几个字段。
+  - 下拉刷新：首页、资料、评价、问题反馈四页各下拉一次，出现刷新动画并在加载结束后收起。把调试器的网络设成离线再下拉，动画也要收起，并显示错误提示。
+  - 隐私兜底：需要一个没有同意过隐私保护指引的环境（清除小程序的授权数据，或换一台没授权的手机）。登录后点手机号的「去验证」，在隐私弹窗里选拒绝，预期提示「请先同意隐私保护指引后再验证手机号」；再点头像，在弹窗里选拒绝，预期提示「未选择头像。若无法选择，请先同意隐私保护指引后重试」；同意指引后两者都恢复正常。拒绝时顺便看 Console 里事件的 `errMsg`，确认文案里确实含 `privacy`。
+  - 注销：会真实注销一个账号，请用测试账号。先在「意见反馈」留一份不提交的草稿、在指南助手里问一句，再「我的 → 注销账号 → 确认注销」，预期提示「已注销」并回到未登录；之后该账号的草稿和对话历史不再出现，浏览记录、学习信息、搜索历史、地图收藏还在。排队的弹窗只有服务端真的返回排队状态时才会出现。
+
+### 2026-12-11 下午：PR #62 已合并进 main（squash，合并提交 `8cdf9a0`）
+
+- 负责人 2026-12-11 下午对「PR #62 还没合并，等你在 GitHub 上点」回复「允许你点」。
+- 合并前读回：open、没有冲突、不要求评审、CI「All checks have passed」（1 successful）；仓库只开放 squash 合并。
+- 用负责人已登录的浏览器执行：先点「Squash and merge」，读回确认框（只有「Confirm squash and merge」「Cancel」，没有勾选项），再点「Confirm squash and merge」。
+- 合并后读回：PR 状态 merged；GitHub 接口确认 `merged_at` 2026-12-11T05:56:47Z（北京时间 13:56），合并提交 `8cdf9a0`，PR 的 head 是 `68beb3d`。`origin/main` 现在是 `8cdf9a0`，标题「主页底部的协作者名单改为读网站后台；随包版本 2.4.7 (#62)」。
+- 说明：GitHub 自动生成的合并说明正文里列了这个分支相对 `main` 的一长串旧提交（因为 `main` 之前只收 squash 合并）。合并进去的内容就是 `main` 与分支之间的差异，即本轮的改动（协作者名单改为读接口、随包版本 2.4.7、文档）。
+- 分支 `feat/mp-announcements-subpackages` 还在，没有删除（删分支不在这次授权里）。分支与 `main` 之后会再次分叉（`main` 多了一个 squash 提交），下次建 PR 前照例先把 `origin/main` 合进分支。
+- 还差：审核通过后在公众平台点「发布」；发布后在真机上看主页底部的名单与网站后台是否一致。
 
 ### 2026-12-11 中午：开发版本 2.4.7 已提交审核（审核中）
 

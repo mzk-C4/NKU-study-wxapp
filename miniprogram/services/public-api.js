@@ -702,6 +702,23 @@ function createPublicApi(client = request, options = {}) {
       const data = await client.post('/auth/web-login/confirm', { ticket: String(ticket || '') }, { auth: 'required' })
       return { confirmed: data && data.confirmed === true }
     },
+    // 替别的站点确认网页登录（2026-12-24）：测试站的二维码里带着站点代码。那个站点的令牌只在返回对象的方法之间传递，
+    // 不写进本机的登录态。不认识的站点代码返回 null（页面据此提示更新小程序）。
+    webLoginSite(siteCode) {
+      const site = isReference ? null : (config.WEB_LOGIN_SITES || {})[String(siteCode || '')]
+      if (!site) return null
+      const call = token => ({ baseUrl: site.baseUrl, token })
+      return Object.freeze({
+        name: site.name,
+        login: async code => toText((await client.post('/auth/wechat', { code: toText(code) }, call(''))).token),
+        me: async token => mapUser((await client.get('/me', undefined, call(token))).user),
+        verifyPhone: async (token, code) => client.post('/auth/phone-verify', { code: String(code || '') }, call(token)),
+        confirm: async (token, ticket) => {
+          const data = await client.post('/auth/web-login/confirm', { ticket: String(ticket || '') }, call(token))
+          return { confirmed: data && data.confirmed === true }
+        }
+      })
+    },
     async getAbout() {
       if (isReference) return { title: '关于', content: '' }
       const data = await client.get('/about')
@@ -787,7 +804,8 @@ function createPublicApi(client = request, options = {}) {
     async deleteMyAccount() {
       if (isReference) return authenticatedFeatureUnavailable()
       const data = await client.post('/me/delete-account', undefined, { auth: 'required' })
-      return { deleted: data && data.deleted === true, note: toText(data && data.note) }
+      // pending: true 表示服务端已停用账号、资料清理仍在排队（HTTP 202），不是删除完成；note 是给用户看的说明。
+      return { deleted: data && data.deleted === true, pending: data && data.pending === true, note: toText(data && data.note) }
     },
     async logout() {
       if (isReference) return authenticatedFeatureUnavailable()
@@ -852,6 +870,26 @@ function createPublicApi(client = request, options = {}) {
         body: toText(input.body),
         anonymous: false
       }, { auth: 'required' })
+    },
+    async getMyReview(reviewId) {
+      if (isReference) return authenticatedFeatureUnavailable()
+      const review = mapMyReview(await client.get(`/me/reviews/${encodePathSegment(reviewId)}`, undefined, { auth: 'required' }))
+      return review.id ? review : null
+    },
+    async updateMyReview(reviewId, input = {}) {
+      if (isReference) return authenticatedFeatureUnavailable()
+      // 只带要改的评分和内容。标签没给就不带：小程序的写评价页没有标签输入，带上空的会把网页上填的标签清掉。
+      const data = await client.put(`/reviews/${encodePathSegment(reviewId)}`, {
+        rating: toCount(input.rating),
+        body: toText(input.body),
+        ...(input.tags === undefined ? {} : { tags: toTextArray(input.tags) })
+      }, { auth: 'required' })
+      return { review: mapMyReview(data && data.review), pending: Boolean(data && data.pending) }
+    },
+    async deleteMyReview(reviewId) {
+      if (isReference) return authenticatedFeatureUnavailable()
+      const data = await client.delete(`/reviews/${encodePathSegment(reviewId)}`, undefined, { auth: 'required' })
+      return { deleted: Boolean(data && data.deleted), id: toText(data && data.id) }
     },
     validateResourceDownloadUrl,
     isAllowedResourceDownloadUrl(value) { return Boolean(validateResourceDownloadUrl(value)) },

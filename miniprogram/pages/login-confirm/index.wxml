@@ -2,11 +2,15 @@
 <view class="page">
   <view class="card">
     <view class="title">网页登录确认</view>
-    <view class="desc">确认后，发起扫码的网页将以你的身份登录 NKUStudy。</view>
+    <view wx:if="{{site && siteKnown}}" class="site-tag">{{siteName}}</view>
+    <view class="desc">{{site ? (siteKnown ? '确认后，发起扫码的网页将以你的身份登录' + siteName + '。它是测试用的站点：账号和数据都和正式站点分开，第一次在这里登录需要验证手机号。' : '这个二维码指向的站点，本版本的小程序还不认识。请把小程序更新到最新版本后重新扫。') : '确认后，发起扫码的网页将以你的身份登录 NKUStudy。'}}</view>
 
     <block wx:if="{{done}}">
       <view class="ok">✓ 已确认</view>
       <view class="desc">请回到网页继续，页面会自动登录。</view>
+    </block>
+    <block wx:elif="{{site && (!siteKnown || !ticket)}}">
+      <view wx:if="{{site && siteKnown && !ticket}}" class="error">没有读出登录码。请回到网页点「刷新登录码」，重新扫一次。</view>
     </block>
     <block wx:else>
       <view wx:if="{{ticket}}" class="ticket-box">
@@ -18,9 +22,19 @@
         <button class="btn secondary" size="mini" bindtap="useManualTicket">填入</button>
       </view>
 
-      <view wx:if="{{loggedIn && phoneChecked && !phoneVerified}}" class="warn">该账号尚未完成手机号验证，请先到「我的」页验证后再确认。</view>
-
-      <button class="btn primary" loading="{{confirming}}" bindtap="confirmLogin">确认登录</button>
+      <block wx:if="{{site}}">
+        <view wx:if="{{siteBusy === 'login'}}" class="desc status">正在登录{{siteName}}…</view>
+        <button wx:elif="{{!siteReady}}" class="btn secondary" bindtap="signInToSite">重新登录{{siteName}}</button>
+        <block wx:else>
+          <view wx:if="{{!sitePhoneVerified}}" class="warn">{{siteName}}上还没有验证手机号。点下面的按钮，在手机上授权后才能确认登录。</view>
+          <button wx:if="{{!sitePhoneVerified}}" class="btn secondary" open-type="getPhoneNumber" bindgetphonenumber="onSitePhoneNumber" loading="{{siteBusy === 'phone'}}" disabled="{{siteBusy === 'phone'}}">验证手机号</button>
+        </block>
+        <button class="btn primary" loading="{{confirming}}" disabled="{{!siteReady || !sitePhoneVerified || siteBusy}}" bindtap="confirmLogin">确认登录{{siteName}}</button>
+      </block>
+      <block wx:else>
+        <view wx:if="{{loggedIn && phoneChecked && !phoneVerified}}" class="warn">该账号尚未完成手机号验证，请先到「我的」页验证后再确认。</view>
+        <button class="btn primary" loading="{{confirming}}" bindtap="confirmLogin">确认登录</button>
+      </block>
       <view wx:if="{{error}}" class="error">{{error}}</view>
     </block>
   </view>

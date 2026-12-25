@@ -6,6 +6,8 @@ const authSession = require('../../utils/auth-session')
 const drafts = require('../../utils/form-draft')
 
 const PICKER_LIMIT = 30
+// 修改保存成功后，提示停留多久再返回上一页。
+const EDIT_SAVED_BACK_DELAY_MS = 900
 
 // 页面参数有两种可能：微信已经解码过，或者仍是 encodeURIComponent 之后的样子（各平台、各入口不一致）。
 // 从历史评价组进入时 course_title 是编码后传进来的，不解码就会把「%E7%BD%91…」当作课程名显示，也匹配不到已有评价的老师。
@@ -163,24 +165,32 @@ function createWriteReviewPage(api = publicApi) {
     loginMessage: '发表评价必须先使用微信登录，浏览评价无需登录。',
     minLength: 12, moderationRequired: true,
     pickerMode: false, pickerKeyword: '', pickerEntries: [], pickerFiltered: [],
-    isGroupMode: false, isCatalogMode: false, groupCourseTitle: '', catalogCourseId: '', teacherOptions: []
+    isGroupMode: false, isCatalogMode: false, groupCourseTitle: '', catalogCourseId: '', teacherOptions: [],
+    // 修改模式（2026-12-23）：带着评价编号进来，按编号读出自己那一条，改完只保存评分和内容。
+    editMode: false, reviewId: ''
   },
   onLoad(options = {}) {
     this._reviewSubmitted = false
     this._isUnloaded = false
     reportVisit('/mp/write-review')
     const courseTitle = decodePageOption(options.course_title)
+    const reviewId = decodePageOption(options.review_id)
     this.setData({
       courseId: decodePageOption(options.course_id),
       groupCourseTitle: courseTitle,
-      isGroupMode: Boolean(courseTitle) && !options.course_id
+      isGroupMode: Boolean(courseTitle) && !options.course_id,
+      editMode: Boolean(reviewId),
+      reviewId
     })
+    if (reviewId && typeof wx.setNavigationBarTitle === 'function') wx.setNavigationBarTitle({ title: '修改评价', fail() {} })
     this.startDraft()
     this.prepare()
   },
   onHide() { if (this._draft) this._draft.flush() },
-  onUnload() { if (this._draft) this._draft.flush(); this._isUnloaded = true; this._prepareId = (this._prepareId || 0) + 1 },
+  onUnload() { clearTimeout(this._editBackTimer); if (this._draft) this._draft.flush(); this._isUnloaded = true; this._prepareId = (this._prepareId || 0) + 1 },
   startDraft() {
+    // 修改的时候不用本机草稿：原来的内容在站点上，改完直接保存。
+    if (this.data.editMode) return
     const context = this.data.courseId ? `course:${this.data.courseId}` : this.data.catalogCourseId ? `catalog:${this.data.catalogCourseId}` : this.data.groupCourseTitle ? `group:${this.data.groupCourseTitle}` : ''
     const account = drafts.owner(false)
     // Logging out hides the form but does not discard its in-memory draft.
@@ -225,6 +235,23 @@ function createWriteReviewPage(api = publicApi) {
       const rules = {
         minLength: submission ? submission.min_length : 12,
         moderationRequired: submission ? submission.moderation_required : true
+      }
+      if (this.data.editMode) {
+        const own = await api.getMyReview(this.data.reviewId)
+        if (stale()) return
+        if (!own) throw new Error('这条评价不存在，可能已经被删除。')
+        if (own.hidden) {
+          this.setData({ loading: false, error: '这条评价已被隐藏，不能修改；可以在「我的评价」里删除它。', ...rules })
+          return
+        }
+        // 课程和老师只读：带进来只是为了显示。能改的只有评分和内容。
+        this.setData({
+          course: { id: '', name: own.course_title, group: '', teacher_groups: [] },
+          teacher: own.teacher_name, teacherOptions: [],
+          rating: Number(own.rating) || 0, body: String(own.body || ''), tags: own.tags || [],
+          pickerMode: false, isGroupMode: false, isCatalogMode: false, loading: false, error: '', ...rules
+        })
+        return
       }
       if (this.data.catalogCourseId && this.data.course) {
         this.setData({ pickerMode: false, isGroupMode: false, isCatalogMode: true, loading: false, error: '', ...rules })
@@ -327,6 +354,7 @@ function createWriteReviewPage(api = publicApi) {
     if (this.data.submitting || this._reviewSubmitted) return
     if (!this.checkLogin()) return
     if (this.data.loading || this.data.error || !this.data.course) return
+    if (this.data.editMode) return this.saveEdit()
     if (this._draft && this._draft.account !== drafts.owner(false)) { this.startDraft(); return }
     const { course, isGroupMode, groupCourseTitle, teacher, rating, body, minLength } = this.data
     if (!teacher.trim() || !Number.isInteger(rating) || rating < 1 || rating > 5 || body.trim().length < minLength) {
@@ -370,10 +398,47 @@ function createWriteReviewPage(api = publicApi) {
     } finally {
       if (!this._isUnloaded) this.setData({ submitting: false })
     }
+  },
+  /** 修改模式的保存：只查评分和字数（老师不能改）。要不要再审由站点规则定，提示语跟着结果走。 */
+  async saveEdit() {
+    const { reviewId, rating, body, minLength } = this.data
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || body.trim().length < minLength) {
+      wx.showToast({ title: `请完成评分并填写至少 ${minLength} 字`, icon: 'none' })
+      return
+    }
+    this.setData({ submitting: true })
+    const token = authSession.getToken()
+    try {
+      const result = await api.updateMyReview(reviewId, { rating, body: body.trim() })
+      if (this._isUnloaded || authSession.getToken() !== token) return
+      this._reviewSubmitted = true
+      wx.showToast({ title: result.pending ? '已保存，等待审核' : '已保存', icon: 'none' })
+      // 「我的评价」页会在重新显示时读一遍列表。停留一下让提示看得见再返回。
+      clearTimeout(this._editBackTimer)
+      this._editBackTimer = setTimeout(() => this.backAfterEdit(), EDIT_SAVED_BACK_DELAY_MS)
+    } catch (error) {
+      if (this._isUnloaded || authSession.getToken() !== token) return
+      if (error.statusCode === 401 || error.code === 'AUTH_REQUIRED') {
+        authSession.clearSession()
+        this.checkLogin()
+        this.setData({ loginMessage: '登录状态已失效，请重新微信登录后再保存。' })
+        return
+      }
+      // 这一条已经不在了，或者被隐藏、提交关闭了：页面上说明原因，不再让人接着改。
+      if (error.statusCode === 404 || error.statusCode === 409) { this.setData({ error: error.message }); return }
+      wx.showToast({ title: error.message, icon: 'none' })
+    } finally {
+      if (!this._isUnloaded) this.setData({ submitting: false })
+    }
+  },
+  backAfterEdit() {
+    if (this._isUnloaded) return
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    if (!pages.length || pages[pages.length - 1] === this) wx.navigateBack()
   }
   }
 }
 
 registerThemedPage(createWriteReviewPage())
 
-module.exports = { createWriteReviewPage, buildPickerEntries, filterEntries, aggregateReviewStats, statsSubLine }
+module.exports = { createWriteReviewPage, buildPickerEntries, filterEntries, aggregateReviewStats, statsSubLine, EDIT_SAVED_BACK_DELAY_MS }

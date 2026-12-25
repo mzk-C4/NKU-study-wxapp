@@ -122,6 +122,8 @@ test('authentication, favorites and personal reviews follow the protected server
   assert.equal(feedback.items[0].status, 'open')
   assert.equal(password.ok, true)
   assert.equal(deletion.deleted, true)
+  assert.equal(deletion.pending, false)
+  assert.equal(deletion.note, '账号绑定关系已删除，已发布内容保留。')
   assert.deepEqual(transport.calls.filter(call => call.options).map(call => ({ method: call.method, path: call.path, auth: call.options.auth, data: call.data })), [
     { method: 'GET', path: '/me', auth: 'required', data: undefined },
     { method: 'GET', path: '/me/favorites', auth: 'required', data: { page: 1, page_size: 100 } },
@@ -134,6 +136,20 @@ test('authentication, favorites and personal reviews follow the protected server
     { method: 'POST', path: '/me/delete-account', auth: 'required', data: undefined },
     { method: 'POST', path: '/auth/logout', auth: 'required', data: undefined }
   ])
+})
+
+test('account deletion keeps the queued state and the server note', async () => {
+  const queued = { deleted: false, pending: true, note: '账号已停用，部分资料仍在清理中，请勿重复提交。' }
+  const queuedApi = createPublicApi({ async post(path, data, options) {
+    assert.deepEqual([path, data, options], ['/me/delete-account', undefined, { auth: 'required' }])
+    return queued
+  } })
+  assert.deepEqual(await queuedApi.deleteMyAccount(), queued)
+  const doneApi = createPublicApi({ async post() { return { deleted: true, note: ' 账号绑定关系已删除，已发布内容保留。 ' } } })
+  assert.deepEqual(await doneApi.deleteMyAccount(), { deleted: true, pending: false, note: '账号绑定关系已删除，已发布内容保留。' })
+  // 没有 pending 字段的旧响应按「已完成」处理。
+  const legacyApi = createPublicApi({ async post() { return { deleted: true } } })
+  assert.deepEqual(await legacyApi.deleteMyAccount(), { deleted: true, pending: false, note: '' })
 })
 
 test('download URLs accept only the configured HTTPS resource origin', () => {
@@ -159,4 +175,69 @@ test('anonymous browsing has zero calls to unsupported or management endpoints',
   await api.getReviewGroups()
   const paths = transport.calls.map(call => call.path)
   assert.equal(paths.some(path => /admin|submissions|reports/.test(path)), false)
+})
+
+test('authors read, edit and delete their own review through the protected contract', async () => {
+  // 2026-12-23 负责人提出：用户要能修改、删除自己的评价。三条都要登录；只能动自己的（别人的和不存在的一样 404）。
+  const calls = []
+  const api = createPublicApi({
+    async get(path, data, options) {
+      calls.push({ method: 'GET', path, data, auth: options && options.auth })
+      if (path === '/me/reviews/review%2F1') return { id: 'review/1', course_title: '课', teacher_name: '师', rating: 4, body: '改过的正文', tags: [], status: 'pending', hidden: false }
+      if (path === '/me/reviews/missing') return {}
+      throw new Error(`unexpected GET ${path}`)
+    },
+    async put(path, data, options) {
+      calls.push({ method: 'PUT', path, data, auth: options && options.auth })
+      return { review: { id: 'review/1', rating: 4, body: '改过的正文', status: 'approved' }, pending: false }
+    },
+    async delete(path, data, options) {
+      calls.push({ method: 'DELETE', path, data, auth: options && options.auth })
+      return { deleted: true, id: 'review/1' }
+    }
+  })
+  const own = await api.getMyReview('review/1')
+  assert.deepEqual([own.id, own.rating, own.body, own.status, own.hidden], ['review/1', 4, '改过的正文', 'pending', false])
+  const saved = await api.updateMyReview('review/1', { rating: 4, body: ' 改过的正文 ' })
+  assert.deepEqual([saved.pending, saved.review.status, saved.review.rating], [false, 'approved', 4])
+  const removed = await api.deleteMyReview('review/1')
+  assert.deepEqual(removed, { deleted: true, id: 'review/1' })
+  assert.deepEqual(calls, [
+    { method: 'GET', path: '/me/reviews/review%2F1', data: undefined, auth: 'required' },
+    { method: 'PUT', path: '/reviews/review%2F1', data: { rating: 4, body: '改过的正文' }, auth: 'required' },
+    { method: 'DELETE', path: '/reviews/review%2F1', data: undefined, auth: 'required' }
+  ])
+  // 标签没给就不带：小程序的写评价页没有标签输入，带上空的会把网页上填的标签清掉。
+  calls.length = 0
+  await api.updateMyReview('review/1', { rating: 5, body: '正文', tags: ['讲解清晰'] })
+  assert.deepEqual(calls[0].data, { rating: 5, body: '正文', tags: ['讲解清晰'] })
+  assert.equal(await api.getMyReview('missing'), null, '读不到内容时给 null，页面据此提示「不存在」')
+})
+
+test('confirming a web login for another site calls that site with an in-memory token and leaves the local session alone', async () => {
+  // 2026-12-24：测试站的网页登录二维码里带着站点代码，小程序替那个站点登录、验证手机号、确认。
+  const calls = []
+  const api = createPublicApi({
+    async get(path, data, options) { calls.push({ method: 'GET', path, data, ...options }); return { user: { id: 99, nickname: '测试', phone_verified: false } } },
+    async post(path, data, options) {
+      calls.push({ method: 'POST', path, data, ...options })
+      if (path === '/auth/wechat') return { token: 'stg-token', expires_in: 3600, user: { id: 99 } }
+      return path === '/auth/web-login/confirm' ? { confirmed: true } : { ok: true }
+    }
+  })
+  const site = api.webLoginSite('stg')
+  const base = 'https://new.nkustudy.top/api/v1'
+  assert.deepEqual([site.name, await site.login(' wx-code ')], ['NKUStudy 测试站', 'stg-token'])
+  const me = await site.me('stg-token')
+  assert.deepEqual([me.id, me.phone_verified], [99, false])
+  await site.verifyPhone('stg-token', 'phone-code')
+  assert.deepEqual(await site.confirm('stg-token', 'ticket-123456'), { confirmed: true })
+  assert.deepEqual(calls, [
+    { method: 'POST', path: '/auth/wechat', data: { code: 'wx-code' }, baseUrl: base, token: '' },
+    { method: 'GET', path: '/me', data: undefined, baseUrl: base, token: 'stg-token' },
+    { method: 'POST', path: '/auth/phone-verify', data: { code: 'phone-code' }, baseUrl: base, token: 'stg-token' },
+    { method: 'POST', path: '/auth/web-login/confirm', data: { ticket: 'ticket-123456' }, baseUrl: base, token: 'stg-token' }
+  ])
+  assert.deepEqual([api.webLoginSite('nope'), api.webLoginSite(''), api.webLoginSite(undefined)], [null, null, null], '不认识的站点代码给 null')
+  assert.equal(Object.isFrozen(site), true)
 })

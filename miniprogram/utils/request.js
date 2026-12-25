@@ -10,11 +10,14 @@ function authRequiredError() {
 
 function request(path, options = {}) {
   const authMode = options.auth || 'none'
-  const token = authMode === 'none' ? '' : authSession.getToken()
+  // 指定了 baseUrl 的请求（替别的站点确认网页登录时用，2026-12-24）：地址和令牌都由调用方给，
+  // 不读、不清本机的登录态——那是主站的。
+  const away = typeof options.baseUrl === 'string' && options.baseUrl ? options.baseUrl : ''
+  const token = away ? String(options.token || '') : (authMode === 'none' ? '' : authSession.getToken())
   if (authMode === 'required' && !token) return Promise.reject(authRequiredError())
   return new Promise((resolve, reject) => {
     wx.request({
-      url: `${config.apiBaseUrl}${path}`,
+      url: `${away || config.apiBaseUrl}${path}`,
       method: options.method || 'GET',
       data: options.data,
       timeout: Number.isFinite(Number(options.timeout)) && Number(options.timeout) > 0
@@ -38,7 +41,7 @@ function request(path, options = {}) {
         error.statusCode = response.statusCode
         error.code = payload.code || 'REQUEST_FAILED'
         error.payload = payload
-        if (response.statusCode === 401 && token && authSession.getToken() === token) authSession.clearSession()
+        if (response.statusCode === 401 && !away && token && authSession.getToken() === token) authSession.clearSession()
         reject(error)
       },
       fail(error) {

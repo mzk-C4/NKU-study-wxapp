@@ -76,3 +76,33 @@ test('review API requires a bearer token, forces non-anonymous payload and clear
   await assert.rejects(publicApi.submitReview({ body: 'test' }), error => error.statusCode === 401)
   assert.equal(authSession.readSession(), null)
 })
+
+test('an account deletion queued by the server (HTTP 202) is a success that keeps pending and the note', async () => {
+  const { publicApi } = require('../miniprogram/services/public-api')
+  authSession.saveSession({ token, expires_in: 60, user: { id: 1 } })
+  // request() accepts every 2xx whose body code is 0, so 202 is not turned into a failure and the session is kept.
+  const queued = { deleted: false, pending: true, note: '账号已停用，部分资料仍在清理中，请勿重复提交。' }
+  response = { statusCode: 202, data: { code: 0, data: queued } }
+  assert.deepEqual(await publicApi.deleteMyAccount(), queued)
+  assert.equal(lastRequest.method, 'POST')
+  assert.ok(lastRequest.url.endsWith('/me/delete-account'))
+  assert.equal(lastRequest.header.authorization, `Bearer ${token}`)
+  assert.equal(authSession.readSession().user.id, 1)
+})
+
+test('a request to another site uses the given base URL and token and never reads or clears the local session', async () => {
+  // 替测试站确认网页登录时用（2026-12-24）：地址和令牌都由调用方给，本机的登录态是主站的，不能碰。
+  const away = { baseUrl: 'https://new.nkustudy.top/api/v1', token: 'other-site-token' }
+  authSession.saveSession({ token, expires_in: 60, user: { id: 1 } })
+  response = { statusCode: 401, data: { code: 'AUTH_REQUIRED' } }
+  await assert.rejects(request.get('/me', undefined, away), error => error.statusCode === 401)
+  assert.equal(lastRequest.url, 'https://new.nkustudy.top/api/v1/me')
+  assert.equal(lastRequest.header.authorization, 'Bearer other-site-token')
+  assert.equal(authSession.getToken(), token, '那个站点回 401，不清本机（主站）的登录态')
+  storage.clear()
+  lastRequest = null
+  response = { statusCode: 200, data: { code: 0, data: { confirmed: true } } }
+  assert.deepEqual(await request.post('/auth/web-login/confirm', { ticket: 't' }, { ...away, auth: 'required' }), { confirmed: true })
+  assert.equal(lastRequest.header.authorization, 'Bearer other-site-token', '没登录主站也能替别的站点发需要登录的请求')
+  assert.equal(lastRequest.url, 'https://new.nkustudy.top/api/v1/auth/web-login/confirm')
+})

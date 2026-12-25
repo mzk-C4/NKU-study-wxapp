@@ -1,4 +1,5 @@
 {
   "navigationBarTitleText": "NKUStudy",
-  "usingComponents": { "launch-intro": "../../components/launch-intro/index" }
+  "usingComponents": { "launch-intro": "../../components/launch-intro/index" },
+  "enablePullDownRefresh": true
 }

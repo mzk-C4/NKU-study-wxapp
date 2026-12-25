@@ -7,6 +7,8 @@ const { createRequestGeneration } = require('../../utils/request-generation')
 
 const CATALOG_PAGE_SIZE = 100
 const VISIBLE_BATCH_SIZE = 50
+// course-card 实际读取的字段（含点击时回传的 id）；其余字段只留在逻辑层，不经过 setData。
+const COURSE_CARD_FIELDS = ['id', 'name', 'term', 'assessment', 'tags', 'group', 'category_name', 'resource_count', 'review_count', 'view_count']
 
 function unique(values) {
   return [...new Set((values || []).filter(Boolean))]
@@ -45,6 +47,15 @@ function selectionLabel(selectedValues, fallback, unit) {
   return `已选 ${selected.length} 个${unit}`
 }
 
+function toCourseCard(course) {
+  const card = {}
+  for (const field of COURSE_CARD_FIELDS) {
+    // view_count 等可选字段缺失时不写入，避免把 undefined 交给 setData。
+    if (course[field] !== undefined) card[field] = course[field]
+  }
+  return card
+}
+
 function calculateScrollbar(scrollLeft, scrollWidth, viewportWidth) {
   const content = Number(scrollWidth) || 0
   const viewport = Number(viewportWidth) || 0
@@ -63,8 +74,6 @@ registerThemedPage({
     loading: true,
     loadingMore: false,
     error: '',
-    allCourses: [],
-    filteredCourses: [],
     courses: [],
     total: 0,
     visibleCount: VISIBLE_BATCH_SIZE,
@@ -125,9 +134,9 @@ registerThemedPage({
         page += 1
       } while (page <= 10000)
 
-      const allCourses = [...coursesById.values()]
+      // 全量课程和筛选结果留在页面实例上：模板只渲染 courses，放进 data 会把整份列表额外传给渲染层。
+      this._allCourses = [...coursesById.values()]
       this.setData({
-        allCourses,
         groupOptions: createOptions(facets.groups, this.data.selectedGroups),
         termOptions: ['全部学期', ...unique(facets.terms)],
         tagOptions: createOptions(facets.tags, this.data.selectedTags),
@@ -143,16 +152,16 @@ registerThemedPage({
   },
 
   applyFilters({ resetVisible = true } = {}) {
-    const filteredCourses = filterCourses(this.data.allCourses, {
+    const filteredCourses = filterCourses(this._allCourses, {
       groups: this.data.selectedGroups,
       tags: this.data.selectedTags,
       term: this.data.term,
       assessment: this.data.assessment
     })
     const visibleCount = resetVisible ? VISIBLE_BATCH_SIZE : this.data.visibleCount
-    const courses = filteredCourses.slice(0, visibleCount)
+    this._filteredCourses = filteredCourses
+    const courses = filteredCourses.slice(0, visibleCount).map(toCourseCard)
     this.setData({
-      filteredCourses,
       courses,
       total: filteredCourses.length,
       visibleCount,
@@ -199,8 +208,8 @@ registerThemedPage({
 
   showMore() {
     const visibleCount = this.data.visibleCount + VISIBLE_BATCH_SIZE
-    const courses = this.data.filteredCourses.slice(0, visibleCount)
-    this.setData({ courses, visibleCount, hasMore: courses.length < this.data.filteredCourses.length })
+    const courses = this._filteredCourses.slice(0, visibleCount).map(toCourseCard)
+    this.setData({ courses, visibleCount, hasMore: courses.length < this._filteredCourses.length })
   },
 
   changeGroups(event) {
@@ -246,4 +255,4 @@ registerThemedPage({
   openCourse(event) { navigation.openCourse(event.detail.course.id) }
 })
 
-module.exports = { CATALOG_PAGE_SIZE, VISIBLE_BATCH_SIZE, unique, createOptions, filterCourses, mergeFacets, selectionLabel, calculateScrollbar }
+module.exports = { CATALOG_PAGE_SIZE, VISIBLE_BATCH_SIZE, COURSE_CARD_FIELDS, unique, createOptions, filterCourses, toCourseCard, mergeFacets, selectionLabel, calculateScrollbar }
