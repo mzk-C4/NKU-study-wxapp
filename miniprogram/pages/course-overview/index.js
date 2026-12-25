@@ -31,9 +31,10 @@ registerThemedPage({
     return { title: `${this.data.course?.name || '南开课程'} · NKUStudy` }
   },
   data: {
- id: '', loading: true, error: '', course: null, favorite: false, favoriteLoading: false, favoriteSaving: false, descriptionBlocks: [], courseSources: [], teacherCards: [] },
+ id: '', loading: true, error: '', course: null, favorite: false, favoriteLoading: false, favoriteSaving: false, favoriteBurst: false, descriptionBlocks: [], courseSources: [], teacherCards: [] },
   onLoad(options) { reportVisit('/mp/course-overview'); this.setData({ id: options.id || '' }); this.loadCourse() },
   onShow() { if (this.data.course) this.loadFavoriteState() ; },
+  onUnload() { clearTimeout(this._favoriteBurstTimer) },
 
   async loadCourse() {
     if (!this.data.id) return this.setData({ loading: false, error: '缺少课程编号' })
@@ -115,8 +116,9 @@ registerThemedPage({
     try {
       if (nextFavorite) await publicApi.addFavorite(this.data.course.id)
       else await publicApi.removeFavorite(this.data.course.id)
-      this.setData({ favorite: nextFavorite })
-      wx.showToast({ title: nextFavorite ? '已收藏' : '已取消收藏', icon: 'success' })
+      if (nextFavorite) this._favoriteBurstShownAt = Date.now()
+      this.setData({ favorite: nextFavorite, favoriteBurst: nextFavorite })
+      if (!nextFavorite) wx.showToast({ title: '已取消收藏', icon: 'success' })
     } catch (error) {
       if (error.statusCode === 401 || error.code === 'AUTH_REQUIRED') {
         authSession.clearSession()
@@ -128,5 +130,20 @@ registerThemedPage({
     } finally {
       this.setData({ favoriteSaving: false })
     }
+  },
+
+  // lottie-miniprogram 在模拟器里可能过早发 complete；成功打勾至少留屏 900ms，
+  // 否则用户只能看到一闪甚至看不到。初始化失败则立即收起，不留空白遮层。
+  favoriteBurstDone() {
+    clearTimeout(this._favoriteBurstTimer)
+    const elapsed = Date.now() - (this._favoriteBurstShownAt || 0)
+    this._favoriteBurstTimer = setTimeout(() => {
+      if (this.data.favoriteBurst) this.setData({ favoriteBurst: false })
+    }, Math.max(0, 900 - elapsed))
+  },
+
+  favoriteBurstError() {
+    clearTimeout(this._favoriteBurstTimer)
+    if (this.data.favoriteBurst) this.setData({ favoriteBurst: false })
   }
 })

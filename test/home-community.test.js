@@ -80,7 +80,7 @@ test('announcement dialog renders the remote list with previewable images and no
   assert.match(markup, /wx:elif="\{\{block\.type === 'image'\}\}" class="notice-image" src="\{\{block\.src\}\}" mode="widthFix"[^>]*data-src="\{\{block\.src\}\}" bindtap="previewAnnouncementImage"/)
   for (const type of ['heading', 'list-item', 'blockquote', 'table']) assert.ok(markup.includes(`block.type === '${type}'`), type)
   assert.match(markup, /bindtap="openAnnouncementLink"/)
-  assert.doesNotMatch(markup, /partner-|previewBetaQr|openNkuCs|togglePartnerPreview|hinku-preview|beta-group\.jpg/, '硬编码的合作公告不再是公告弹窗的一部分')
+  assert.doesNotMatch(markup, /partner-|previewBetaQr|openNkuCs|togglePartnerPreview|hinku-preview|beta-group\.jpg|user-group\.png/, '硬编码的合作公告不再是公告弹窗的一部分')
   const styles = fs.readFileSync(path.join(__dirname, '../miniprogram/pages/home/index.wxss'), 'utf8')
   assert.match(styles, /\.notice-image\s*\{[^}]*width:\s*100%/)
   assert.doesNotMatch(styles, /partner-|announcement-qr/)
@@ -306,10 +306,10 @@ test('non-home entry shows the popup announcement as plain text, falls back to t
   assert.equal(switched, false)
 })
 
-test('beta card preserves supplied QR bytes and NKUCS route ignores arbitrary inputs', t => {
+test('user group card preserves supplied QR bytes and NKUCS route ignores arbitrary inputs', t => {
   const crypto = require('node:crypto')
-  const bytes = fs.readFileSync(path.join(__dirname, '../miniprogram/assets/home/beta-group.jpg'))
-  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), '7b58f70086705a6ed229c367b26f34196d674c0f80101c9033799bb856a4f2c2')
+  const bytes = fs.readFileSync(path.join(__dirname, '../miniprogram/assets/home/user-group.png'))
+  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), '761acc9c20a697b8093876fee64442dbc45020ea22e61a21991248402c1ae72f')
   const old = global.wx
   t.after(() => { global.wx = old })
   let copied

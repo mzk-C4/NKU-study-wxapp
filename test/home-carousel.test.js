@@ -19,10 +19,10 @@ function loadPage(relative) {
 test('home has six local banners with community between hinku and the Feishu QR', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'miniprogram/app.json'), 'utf8'))
   const tabs = new Set(app.tabBar.list.map(item => '/' + item.pagePath))
-  assert.deepEqual(HOME_SLIDES.map(slide => slide.id), ['resources', 'reviews', 'guides', 'hinku', 'community', 'beta'])
+  assert.deepEqual(HOME_SLIDES.map(slide => slide.id), ['resources', 'reviews', 'guides', 'hinku', 'community', 'user'])
   assert.equal(HOME_SLIDES[3].kind, 'miniProgram')
   assert.equal(HOME_SLIDES[4].kind, 'community')
-  assert.equal(HOME_SLIDES[5].qrImage, '/assets/home/beta-group.jpg')
+  assert.equal(HOME_SLIDES[5].qrImage, '/assets/home/user-group.png')
   for (const slide of HOME_SLIDES) {
     if (!['miniProgram', 'community'].includes(slide.kind)) assert.ok(slide.kind === 'page' ? app.pages.includes(slide.url.slice(1)) : tabs.has(slide.url))
     assert.ok(fs.existsSync(path.join(root, 'miniprogram', slide.image)))
@@ -83,7 +83,7 @@ test('banner navigation is fixed and image errors retain text and action', t => 
   }
   for (const slide of HOME_SLIDES) page.openSlide({ currentTarget: { dataset: { id: slide.id } } })
   page.openSlide({ currentTarget: { dataset: { id: 'https://untrusted.example' } } })
-  assert.deepEqual(opened, ['/pages/courses/index', '/pages/reviews-tab/index', '/pages/guides/index', 'wxbd7dc59babb6d536', '/pages/beta-group/index'])
+  assert.deepEqual(opened, ['/pages/courses/index', '/pages/reviews-tab/index', '/pages/guides/index', 'wxbd7dc59babb6d536', '/pages/user-group/index'])
   assert.equal(rulesOpened, 1)
   page.bannerImageError({ currentTarget: { dataset: { id: 'resources' } } })
   assert.equal(page.data.failedImages.resources, true)

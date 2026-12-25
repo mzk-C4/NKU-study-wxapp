@@ -8,7 +8,7 @@
       <view wx:else class="profile-avatar" bindtap="avatarUnavailable"><image wx:if="{{isLoggedIn && user.avatar_url && !avatarFailed}}" class="profile-avatar-image" src="{{user.avatar_url}}" mode="aspectFill" binderror="avatarError" aria-label="我的头像"></image><text wx:else>{{userInitial}}</text></view>
       <view class="profile-copy">
         <view class="profile-eyebrow">NKUSTUDY · 我的学习空间</view>
-        <view class="profile-name">{{isLoggedIn ? (user.nickname || '南开同学') : '你好，南开同学'}}</view>
+        <view class="profile-name">{{isLoggedIn ? (user.nickname || '南开同学') : '你好，南开同学'}}<lottie-player wx:if="{{isLoggedIn && !sparkleFailed}}" class="profile-sparkle" name="sparkle" size="{{36}}" binderror="sparkleError" /></view>
         <view class="profile-sub">{{isLoggedIn ? '微信身份已验证，可同步收藏与评价' : '浏览课程、资料和评价无需登录'}}</view>
       </view>
     </view>

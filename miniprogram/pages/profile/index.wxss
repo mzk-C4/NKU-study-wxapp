@@ -13,6 +13,7 @@
 .avatar-action::after { border: 0; }
 .profile-eyebrow { margin-bottom: 10rpx; color: var(--nk-gold, #E8CF96); font-size: 18rpx; letter-spacing: 2rpx; }
 .profile-name { font-size: 32rpx; font-weight: 700; line-height: 1.4; word-break: break-all; }
+.profile-sparkle { display: inline-block; margin-left: 8rpx; vertical-align: -4rpx; }
 .profile-sub { margin-top: 10rpx; color: rgba(255,255,255,.78); font-size: 22rpx; line-height: 1.6; }
 .login-button { width: 100% !important; min-width: 100%; max-width: 100%; min-height: 88rpx; display: flex; align-items: center; justify-content: center; box-sizing: border-box; margin: 24rpx 0 0 !important; padding: 22rpx 28rpx; border-radius: 44rpx; color: var(--nk-text, #3B1B50); background: var(--nk-gold-soft, #F6EACD); font-size: 27rpx; font-weight: 700; line-height: 1.5; }
 .profile-actions { display: flex; gap: 16rpx; margin-top: 24rpx; }.hero-button { flex: 1; height: 72rpx; display: flex; align-items: center; justify-content: center; border-radius: 20rpx; color: var(--nk-text, #2B123E); background: #D7A63C; font-size: 24rpx; font-weight: 700; padding: 0; margin: 0; line-height: 1; }.hero-button--quiet { color: #FFFFFF; background: rgba(255,255,255,.14); }

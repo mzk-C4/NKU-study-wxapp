@@ -1,7 +1,7 @@
 {
   "pages": [
     "pages/home/index",
-    "pages/beta-group/index",
+    "pages/user-group/index",
     "pages/nkucs-web/index",
     "pages/feishu-document/index",
     "pages/courses/index",

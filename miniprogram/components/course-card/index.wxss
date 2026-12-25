@@ -20,4 +20,6 @@
 .course { color:var(--nk-text, #211C24); }
 
 .course { transition: transform 140ms ease-out, opacity 140ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .course { transition: none; } }
+/* 列表卡片入场：沿用 motion.wxss 的 nk-content-in，与课评分组卡同一节奏。 */
+.course { animation: nk-content-in 240ms ease-out backwards; }
+@media (prefers-reduced-motion: reduce) { .course { transition: none; animation: none; } }

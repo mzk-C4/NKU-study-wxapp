@@ -1,5 +1,5 @@
 const { registerPage: registerThemedPage } = require('../../utils/theme')
-const QR_IMAGE = '/assets/home/beta-group.jpg'
+const QR_IMAGE = '/assets/home/user-group.png'
 registerThemedPage({
   data: { image: QR_IMAGE, error: '' },
   preview() {

@@ -108,6 +108,7 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
       avatarPreviewUrl: '',
       avatarSaving: false,
       avatarErrorText: '',
+      sparkleFailed: false,
       isLoggedIn: false,
       history: [],
       phoneVerified: false,
@@ -557,6 +558,7 @@ function createProfilePage(api = publicApi, sessionStore = authSession) {
     openWebsite() { wx.navigateTo({ url: '/pages/donate/index' }) },
     openAbout() { wx.navigateTo({ url: '/pages/about/index' }) },
     openNetwork() { wx.navigateTo({ url: '/pages/network/index' }) },
+    sparkleError() { this.setData({ sparkleFailed: true }) },
     noop() {},
     confirmDeleteAccount() {
       const that = this

@@ -1,0 +1,11 @@
+<page-meta page-style="{{themePageStyle}}" background-color="{{themeBackground}}" background-text-style="{{themeLoading}}"><navigation-bar front-color="{{themeFront}}" background-color="{{themeNavigation}}" /></page-meta>
+<view class="page user-page">
+  <view class="user-kicker">NKUSTUDY · 学生共建</view>
+  <view class="user-title">加入用户交流群</view>
+  <view class="user-intro">交流使用心得、反馈问题建议，和同学一起完善 NKUStudy。</view>
+  <image class="user-poster" src="{{image}}" mode="widthFix" show-menu-by-longpress="{{true}}" bindtap="preview" aria-label="NK study 用户交流群飞书二维码，点击查看大图"></image>
+  <view class="user-note">这是飞书群，不是微信群。仅限南开大学组织内部成员加入，请使用所属组织的飞书账号识别；微信不能直接扫码入群。</view>
+  <button class="button button--primary" bindtap="preview">查看原图 / 保存二维码</button>
+  <view class="user-help">打开大图后长按保存，再到飞书扫一扫，从相册选择图片。</view>
+  <view wx:if="{{error}}" class="user-help" aria-live="assertive">{{error}}</view>
+</view>
